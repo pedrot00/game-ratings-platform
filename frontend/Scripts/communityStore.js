@@ -2,7 +2,6 @@ import { users } from "../Mocks/users.js";
 import { getGameById } from "../Mocks/games.js";
 import { getReviews } from "./reviewStore.js";
 import { getLikes, getLikeCount } from "./likeStore.js";
-import { getGameLog } from "./gameLogStore.js";
 
 // Tudo que a aba Community mostra sobre a comunidade como um todo.
 // Sao funcoes puras sobre os stores locais (sem DOM), para testar em Node.
@@ -84,23 +83,6 @@ export function getGamesInConversation({ limit = 5 } = {}) {
     .map(({ ratingSum, ...entry }) => ({ ...entry, average: ratingSum / entry.reviews }))
     .sort((a, b) => b.reviews - a.reviews || b.likes - a.likes || b.average - a.average || a.gameId.localeCompare(b.gameId))
     .slice(0, limit);
-}
-
-// Registro de jogos da comunidade: quantos jogadores estao com cada jogo em um status.
-// status: "playing" | "planned" | "played". Empate: registro mais recente primeiro.
-export function getGameCrowd({ status, limit = 5 } = {}) {
-  const stats = new Map();
-  for (const entry of getGameLog()) {
-    if (entry.status !== status || !getGameById(entry.gameId)) continue;
-    const item = stats.get(entry.gameId) ?? { gameId: entry.gameId, players: 0, lastAt: 0 };
-    item.players += 1;
-    item.lastAt = Math.max(item.lastAt, Date.parse(entry.updatedAt));
-    stats.set(entry.gameId, item);
-  }
-  return [...stats.values()]
-    .sort((a, b) => b.players - a.players || b.lastAt - a.lastAt || a.gameId.localeCompare(b.gameId))
-    .slice(0, limit)
-    .map(({ gameId, players }) => ({ gameId, players }));
 }
 
 // Quem mais recebe curtidas nas proprias reviews.

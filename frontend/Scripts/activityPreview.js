@@ -20,6 +20,6 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!items.length) {
     emptyText.textContent = following.length
       ? "The players you follow haven't posted anything yet."
-      : "Follow other players to see their reviews, ratings and game log updates here.";
+      : "Follow other players to see their reviews and ratings here.";
   }
 });

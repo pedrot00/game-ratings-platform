@@ -10,7 +10,7 @@ const { toggleLike, getLikeCount } = await import('../Scripts/likeStore.js');
 const { setFollowing } = await import('../Scripts/followStore.js');
 const {
   LIKE_PERIODS, getCommunityStats, countLikes, getMostLikedReviews, getLatestReviews,
-  getGamesInConversation, getGameCrowd, getTopReviewers
+  getGamesInConversation, getTopReviewers
 } = await import('../Scripts/communityStore.js');
 
 // "Agora" fixo: os mocks sao de 2026 e os periodos dependem da data atual.
@@ -64,13 +64,6 @@ assert.deepEqual(games.map(game => game.gameId), ['rdr2', 'elden', 'bg3', 'cyber
 assert.deepEqual({ reviews: games[0].reviews, likes: games[0].likes }, { reviews: 3, likes: 9 });
 assert.ok(Math.abs(games[0].average - 14 / 3) < 1e-9);
 assert.equal(getGamesInConversation({ limit: 50 }).length, 14);
-
-// --- Registro de jogos da comunidade
-assert.deepEqual(getGameCrowd({ status: 'playing' }).map(item => item.gameId), ['minecraft', 'horizon', 'bg3', 'outerwilds']);
-assert.deepEqual(getGameCrowd({ status: 'planned', limit: 3 }).map(item => item.gameId), ['ff16', 'witcher3', 'zelda']);
-assert.ok(getGameCrowd({ status: 'played' }).every(item => item.players >= 1));
-assert.equal(getGameCrowd({ status: 'played' })[0].players >= getGameCrowd({ status: 'played' }).at(-1).players, true);
-assert.deepEqual(getGameCrowd({ status: 'inexistente' }), []);
 
 // --- Quem mais recebe curtidas
 const top = getTopReviewers({ limit: 10 });
