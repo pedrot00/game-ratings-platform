@@ -36,17 +36,18 @@ Pessoas que possuem **interesse em jogos eletrônicos** e que buscam:
 
 ## ⚙️ Funcionalidades
 
-1. **Cadastro e Login de Usuários** — Criação de perfis e autenticação.
-2. **Perfil do Usuário** — Página com informações básicas, avaliações, jogos registrados e atividades.
+1. **Cadastro e Login de Usuários** — Criação de conta e autenticação por sessão.
+2. **Perfil do Usuário** — Página com informações básicas e as avaliações do jogador.
 3. **Pesquisa de Jogos** — Busca por nome e filtragem por gênero, plataforma, data de lançamento e avaliação.
 4. **Página de Detalhes do Jogo** — Nome, descrição, gênero, desenvolvedora, publicadora, data de lançamento e plataformas.
-5. **Avaliação de Jogos** — Atribuição de notas e criação de média da comunidade.
-6. **Publicação de Avaliações e Opiniões** — Comentários e avaliações escritas por usuários.
-7. **Registro de Jogos** — Marcar jogos como *já jogou*, *está jogando* ou *pretende jogar*.
-8. **Sistema de Seguir Usuários** — Acompanhar atividades de outros jogadores.
-9. **Feed de Atividades** — Atividades recentes de quem o usuário segue.
-10. **Interação entre Usuários** — Curtidas e comentários em avaliações.
-11. **Sistema de Administração** — Gerenciamento de usuários, jogos, avaliações e conteúdos.
+5. **Avaliação de Jogos** — Atribuição de notas e média da comunidade, calculada a partir das avaliações.
+6. **Publicação de Avaliações e Opiniões** — Avaliações escritas por usuários (uma por usuário e jogo, editável).
+7. **Sistema de Seguir Usuários** — Acompanhar as avaliações de outros jogadores.
+8. **Feed de Atividades** — Avaliações recentes de quem o usuário segue.
+9. **Interação entre Usuários** — Curtidas em avaliações.
+10. **Comunidade** — Avaliações mais curtidas, jogos mais comentados e melhores avaliadores.
+
+> **Fora do escopo:** painel administrativo, CRUD de jogos (o catálogo é fixo e carregado por seed), comentários em avaliações, registro de status de jogos, confirmação de e-mail e recuperação de senha.
 
 ---
 
@@ -54,13 +55,14 @@ Pessoas que possuem **interesse em jogos eletrônicos** e que buscam:
 
 | # | Tela | Descrição |
 |---|------|-----------|
-| 1 | **Login e Cadastro** | Criar conta e/ou fazer login. |
-| 2 | **Página Inicial (Feed)** | Jogos recentes/populares e atividades de usuários seguidos. |
-| 3 | **Busca de Jogos** | Pesquisa com filtros por gênero, plataforma, data e avaliação. |
-| 4 | **Detalhes do Jogo** | Informações completas + média de avaliações e opiniões. |
-| 5 | **Avaliar Jogo** | Atribuir nota e escrever avaliação. |
-| 6 | **Perfil do Usuário** | Descrição, avaliações, jogos registrados, listas e atividades. |
-| 7 | **Painel Administrativo** | Gerenciamento de usuários, jogos, avaliações e conteúdos. |
+| 1 | **Login e Cadastro** (`authPage`) | Criar conta e/ou fazer login. |
+| 2 | **Página Inicial** (`mainPage`) | Jogos em destaque e prévia das avaliações de quem o usuário segue. |
+| 3 | **Busca de Jogos** (`searchPage`) | Pesquisa com filtros por gênero, plataforma, data e avaliação. |
+| 4 | **Detalhes do Jogo** (`gamePage`) | Informações completas, média de avaliações e opiniões; avaliação feita por modal. |
+| 5 | **Perfil do Usuário** (`profilePage`) | Descrição e avaliações do jogador. |
+| 6 | **Configurações da Conta** (`accountPage`) | Edição do perfil público. |
+| 7 | **Atividade** (`activityPage`) | Feed de quem o usuário segue e sugestões de jogadores. |
+| 8 | **Comunidade** (`communityPage`) | Avaliações mais curtidas e mais recentes, jogos em alta e melhores avaliadores. |
 
 ---
 
@@ -71,51 +73,33 @@ Pessoas que possuem **interesse em jogos eletrônicos** e que buscam:
 | **Frontend** | HTML5, CSS3, JavaScript (Vanilla) |
 | **Backend** | Elixir |
 | **Framework** | Phoenix |
-| **Banco de Dados** | PostgreSQL |
-| **API Externa** | API da Steam (para obter informações dos jogos) |
+| **Banco de Dados** | PostgreSQL (via Ecto) |
 
 ---
 
 ## 🏗️ Arquitetura do Projeto
 
-A estrutura de pastas foi organizada para separar claramente as responsabilidades do **backend** (Elixir/Phoenix) e do **frontend** (HTML/CSS/JS).
+O backend é uma API JSON em **Phoenix**, organizada em camadas: *controllers* recebem a requisição, *contexts* concentram as regras de negócio e *schemas/Repo* (Ecto) cuidam da persistência. O Phoenix também serve o frontend estático, então frontend e API ficam na mesma origem. O contrato entre as duas partes está em [`docs/api.md`](docs/api.md).
 
 ```text
 GameAval.io/
 │
-├── backend/                          # Aplicação Elixir/Phoenix
-│   ├── echo/                         # Configurações e arquivos de ambiente
-│   └── src/
-│       ├── controllers/              # Controladores (recebem requisições)
-│       ├── services/                 # Regras de negócio
-│       ├── routers/                  # Definição de rotas
-│       ├── config/                   # Configurações da aplicação
-│       └── middlewares/              # Middlewares (autenticação, logs, etc.)
+├── backend/                          # Aplicação Phoenix (a ser criada)
+│   ├── lib/game_aval/                # Contexts: Accounts, Catalog, Reviews, Social
+│   ├── lib/game_aval_web/            # Router, plugs (autenticação) e controllers
+│   └── priv/repo/                    # Migrations e seeds (catálogo de jogos)
+│
+├── docs/
+│   └── api.md                        # Contrato da API (endpoints e formato exato do JSON)
 │
 ├── frontend/                         # Interface do usuário
-│   ├── Pages/                        # Páginas HTML
-│   │   ├── login.html                # Tela de Login e Cadastro
-│   │   ├── feed.html                 # Página Inicial (Feed)
-│   │   ├── search.html               # Busca de Jogos
-│   │   ├── game-details.html         # Detalhes do Jogo
-│   │   ├── review.html               # Avaliar Jogo
-│   │   ├── profile.html              # Perfil do Usuário
-│   │   └── admin.html                # Painel Administrativo
-│   │
-│   ├── Style/                        # Estilos CSS
-│   │   └── style.css
-│   │
-│   ├── Scripts/                      # JavaScript de cada página
-│   │   ├── login.js
-│   │   ├── feed.js
-│   │   ├── search.js
-│   │   ├── game-details.js
-│   │   ├── review.js
-│   │   ├── profile.js
-│   │   └── admin.js
-│   │
-│   └── assets/                       # Imagens, ícones e fontes
-│       └── images/
+│   ├── Pages/                        # authPage, mainPage, searchPage, gamePage,
+│   │                                 # profilePage, accountPage, activityPage, communityPage
+│   ├── Scripts/                      # JavaScript de cada página e stores de dados
+│   ├── Style/                        # style.css, activity.css, community.css
+│   ├── Mocks/                        # Dados fictícios (serão substituídos pela API)
+│   ├── assets/images/                # Capas dos jogos (estáticas)
+│   └── tests/                        # Testes de fumaça do frontend
 │
 └── README.md
 ```
