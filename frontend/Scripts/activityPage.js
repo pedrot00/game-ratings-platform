@@ -3,7 +3,7 @@ import { getGameById } from "../Mocks/games.js";
 import { getPublicUser } from "./userStore.js";
 import { getFollowingIds } from "./followStore.js";
 import { getReviewsByUser } from "./reviewStore.js";
-import { ACTIVITY_TYPES, getFeedForUser, getPopularGames } from "./activityStore.js";
+import { getFeedForUser, getPopularGames } from "./activityStore.js";
 import { createActivityCard, createPersonRow, formatDayLabel } from "./activityCards.js";
 
 const PAGE_SIZE = 12;
@@ -43,11 +43,8 @@ function createPopularItem(stat) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  const params = new URLSearchParams(window.location.search);
-  let type = ACTIVITY_TYPES.some(item => item.id === params.get("type")) ? params.get("type") : "all";
   let shown = PAGE_SIZE;
 
-  const filters = byId("activity-filters");
   const groups = byId("activity-groups");
   const count = byId("activity-count");
   const empty = byId("activity-empty");
@@ -56,14 +53,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const more = byId("activity-more");
   const feedback = byId("activity-feedback");
 
-  const tabs = new Map();
-  for (const tab of ACTIVITY_TYPES) {
-    const button = make("button", "filter", tab.label);
-    button.type = "button";
-    button.addEventListener("click", () => { type = tab.id; shown = PAGE_SIZE; render(); });
-    tabs.set(tab.id, { button, label: tab.label });
-    filters.append(button);
-  }
   more.addEventListener("click", () => { shown += PAGE_SIZE; render(); });
 
   function onFollowChange(person) {
@@ -77,13 +66,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderFeed() {
     const followingIds = getFollowingIds(DEMO_USER_ID);
-    for (const [id, tab] of tabs) {
-      const total = getFeedForUser(DEMO_USER_ID, { type: id }).length;
-      tab.button.textContent = `${tab.label} (${total})`;
-      tab.button.classList.toggle("is-active", id === type);
-      tab.button.setAttribute("aria-pressed", String(id === type));
-    }
-    const items = getFeedForUser(DEMO_USER_ID, { type });
+    const items = getFeedForUser(DEMO_USER_ID);
     const visible = items.slice(0, shown);
 
     const sections = [];
@@ -109,12 +92,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!items.length) {
       if (!followingIds.length) {
         emptyTitle.textContent = "You're not following anyone yet";
-        emptyText.textContent = "Follow a few players from the suggestions on this page and their reviews, ratings and game log updates will show up here.";
+        emptyText.textContent = "Follow a few players from the suggestions on this page and their reviews will show up here.";
       } else {
         emptyTitle.textContent = "Nothing here yet";
-        emptyText.textContent = type === "all"
-          ? "The players you follow haven't posted anything yet."
-          : "None of the players you follow have posted this kind of update yet.";
+        emptyText.textContent = "The players you follow haven't posted any reviews yet.";
       }
     }
     const remaining = items.length - visible.length;

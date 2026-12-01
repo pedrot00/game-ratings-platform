@@ -7,7 +7,7 @@ import { createPersonRow } from "./activityCards.js";
 import { LIKE_EVENT, formatLikes } from "./likeButton.js";
 import {
   LIKE_PERIODS, getCommunityStats, countLikes, getMostLikedReviews, getLatestReviews,
-  getGamesInConversation, getGameCrowd, getTopReviewers
+  getGamesInConversation, getTopReviewers
 } from "./communityStore.js";
 
 const LIKED_LIMIT = 6;
@@ -17,10 +17,6 @@ const SIDE_LIMIT = 5;
 const LATEST_TABS = [
   { id: "everyone", label: "Everyone" },
   { id: "following", label: "People you follow" }
-];
-const CROWD_TABS = [
-  { id: "playing", label: "Playing now" },
-  { id: "planned", label: "Plan to play" }
 ];
 
 const make = (tag, className = "", content = "") => {
@@ -182,13 +178,6 @@ document.addEventListener("DOMContentLoaded", () => {
     byId("community-games-panel").hidden = games.length === 0;
   }
 
-  const crowdTabs = mountTabs(byId("crowd-filters"), CROWD_TABS, "playing", () => renderCrowd());
-  function renderCrowd() {
-    const crowd = getGameCrowd({ status: crowdTabs.value, limit: SIDE_LIMIT });
-    byId("community-crowd").replaceChildren(...crowd.map(item => createGameRow(item.gameId, plural(item.players, "player"))));
-    byId("community-crowd-empty").hidden = crowd.length > 0;
-  }
-
   function onFollowChange() {
     // Seguir ou deixar de seguir muda o filtro "People you follow".
     renderLatest();
@@ -210,7 +199,6 @@ document.addEventListener("DOMContentLoaded", () => {
   renderLiked();
   renderLatest();
   renderGames();
-  renderCrowd();
   renderReviewers();
 
   document.querySelectorAll('a[href="#"]').forEach(link => {

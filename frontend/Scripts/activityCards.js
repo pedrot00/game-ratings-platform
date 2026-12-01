@@ -33,12 +33,6 @@ export function formatDayLabel(iso, now = Date.now()) {
   return dateFormat({ weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date(iso));
 }
 
-const STATUS_COPY = {
-  played: { verb: "played", pill: "Played" },
-  playing: { verb: "is playing", pill: "Playing" },
-  planned: { verb: "plans to play", pill: "Plan to play" }
-};
-
 function createCover(game) {
   const link = make("a", "activity-cover");
   link.href = `gamePage.html?game=${encodeURIComponent(game.id)}`;
@@ -67,25 +61,20 @@ export function createActivityCard(activity, { compact = false, viewerId = DEMO_
   author.href = `profilePage.html?user=${encodeURIComponent(user.id)}`;
   const gameLink = make("a", "activity-game", game.title);
   gameLink.href = `gamePage.html?game=${encodeURIComponent(game.id)}`;
-  const verb = activity.type === "review" ? "reviewed" : STATUS_COPY[activity.status]?.verb ?? "logged";
-  line.append(author, ` ${verb} `, gameLink);
+  line.append(author, " reviewed ", gameLink);
   main.append(line);
 
-  if (activity.type === "review") {
-    const stars = make("div", "activity-rating", "★".repeat(activity.rating) + "☆".repeat(5 - activity.rating));
-    stars.setAttribute("role", "img");
-    stars.setAttribute("aria-label", `${activity.rating} out of 5 stars`);
-    main.append(stars, make("h3", "activity-title", activity.title), make("p", "activity-body", activity.body));
-  } else {
-    main.append(make("span", "activity-status", STATUS_COPY[activity.status]?.pill ?? ""));
-  }
+  const stars = make("div", "activity-rating", "★".repeat(activity.rating) + "☆".repeat(5 - activity.rating));
+  stars.setAttribute("role", "img");
+  stars.setAttribute("aria-label", `${activity.rating} out of 5 stars`);
+  main.append(stars, make("h3", "activity-title", activity.title), make("p", "activity-body", activity.body));
 
   const meta = make("p", "activity-meta");
   const time = make("time", "", formatRelative(activity.at));
   time.dateTime = activity.at;
   meta.append(time);
   if (activity.edited) meta.append(" · Edited");
-  if (activity.type === "review" && activity.reviewId) {
+  if (activity.reviewId) {
     // Reviews podem ser curtidas direto do feed.
     const footer = make("div", "activity-footer");
     footer.append(meta, createLikeButton({

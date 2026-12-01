@@ -28,11 +28,8 @@
 
 /* ---- Painel lateral ---- */
 .community-list { list-style: none; margin: 0; padding: 0; }
-.community-panel-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 8px; }
-.community-panel-head h2 { margin-bottom: 0; }
 .filters--small .filter { padding: 5px 12px; font-size: .74rem; }
 #community-reviewers-panel .activity-panel-note { padding: 0 0 4px; }
-#community-crowd-panel .activity-panel-note { padding-top: 10px; }
 
 @media (max-width: 760px) {
   .community-stats { flex-basis: 100%; }
