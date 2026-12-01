@@ -1,1 +1,17 @@
 .vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Segredos e arquivos locais: nunca versionar
+.env
+.env.*
+*.local
+cookies.txt
+
+# Node (se algum dia houver)
+node_modules/
+
+# Elixir/Phoenix (o backend/.gitignore já cobre _build/ e deps/; isto é rede de segurança)
+erl_crash.dump
+*.ez
