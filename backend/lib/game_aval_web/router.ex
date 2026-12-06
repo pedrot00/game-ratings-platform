@@ -54,11 +54,17 @@ defmodule GameAvalWeb.Router do
     get "/me/popular-games", MeController, :popular_games
 
     put "/games/:id/review", ReviewController, :upsert
+    delete "/games/:id/review", ReviewController, :delete
 
     put "/reviews/:id/like", LikeController, :create
     delete "/reviews/:id/like", LikeController, :delete
 
     put "/users/:id/follow", FollowController, :create
     delete "/users/:id/follow", FollowController, :delete
+  end
+
+  # Página "não encontrada" (tem que ser a última rota: pega qualquer GET sem rota).
+  scope "/", GameAvalWeb do
+    get "/*path", PageController, :not_found
   end
 end

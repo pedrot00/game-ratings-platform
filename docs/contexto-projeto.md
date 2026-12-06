@@ -21,11 +21,11 @@ framework e sem bundler. Hospedagem no **Render** (Web Service + PostgreSQL).
 | Parte | Estado |
 |---|---|
 | Frontend (8 páginas) | ✅ Pronto e **ligado à API** (sem mocks, sem `localStorage`). |
-| Contrato da API (`docs/api.md`) | ✅ Escrito (22 endpoints). |
-| Backend (Phoenix) | ✅ Implementado: os 22 endpoints, sessão por cookie, seeds. |
+| Contrato da API (`docs/api.md`) | ✅ Escrito (23 endpoints). |
+| Backend (Phoenix) | ✅ Implementado: os 23 endpoints, sessão por cookie, seeds, página 404 e cabeçalhos de segurança. |
 | Integração frontend ↔ backend | ✅ Feita e testada no navegador (seção 9.1). |
 | Dados de demonstração | ✅ Datas deslocadas para terminar "ontem"; liberáveis em produção com `SEED_DEMO=true` (seção 9.3). |
-| Testes | ✅ `mix test`: **22 testes, 0 falhas**. `smoke-api.mjs`: **124 verificações, 0 falhas** (seção 7). |
+| Testes | ✅ `mix test`: **30 testes, 0 falhas**. `smoke-api.mjs`: **134 verificações, 0 falhas** (seção 7). Testes Playwright ficam para a F3. |
 | Deploy | ✅ No ar no Render, a partir da branch `main` (seções 9.2 e 11). |
 | Documentação | ✅ README atualizado (site, como rodar, testes, deploy) e este arquivo. |
 
@@ -39,8 +39,9 @@ game-ratings-platform/
 │   ├── api.md                  # CONTRATO da API (o que o frontend consome)
 │   └── contexto-projeto.md     # este arquivo
 ├── frontend/                   # HTML/CSS/JS estático, servido pelo Phoenix
-│   ├── Pages/                  # as 8 páginas .html
-│   ├── Scripts/                # JS das páginas; api.js, session.js, catalog.js e os *Store.js falam com a API
+│   ├── Pages/                  # as 8 páginas .html + notFoundPage.html (página 404)
+│   ├── Scripts/                # JS das páginas; api.js, session.js, catalog.js e os *Store.js falam com a API;
+│   │                           # dom.js (helper make) e siteMenu.js (menu ☰ no celular) são usados por todas
 │   ├── Style/                  # style.css, activity.css, community.css
 │   └── assets/images/          # capas dos jogos
 └── backend/                    # Aplicação Phoenix
@@ -48,24 +49,26 @@ game-ratings-platform/
     ├── rel/overlays/bin/       # server (inicia em produção: migrations + seeds + site), migrate e versões .bat
     ├── lib/game_aval/          # contexts: Accounts, Catalog, Reviews, Social, Community (+ Pagination),
     │                           # Seeds (dados iniciais) e Release (tarefas de banco em produção)
-    ├── lib/game_aval_web/      # router, plugs, controllers (*_controller.ex) e JSON (*_json.ex)
+    ├── lib/game_aval_web/      # router, plugs, controllers (*_controller.ex), JSON (*_json.ex) e frontend.ex
     ├── priv/repo/migrations/   # 5 tabelas: users, games, reviews, likes, follows
     ├── priv/repo/seeds.exs     # chama GameAval.Seeds; dados em seeds/games.json e seeds/demo.json
     ├── test/                   # testes ExUnit (api_test.exs, error_json_test.exs)
     └── scripts/smoke-api.mjs   # teste de contrato da API (Node, sem dependências)
 ```
 
-As pastas `frontend/Mocks/` e `frontend/tests/` **não existem mais** (removidas na integração, seção 9.1).
+As pastas `frontend/Mocks/` e `frontend/tests/` **não existem mais** (removidas na integração, seção 9.1). O
+`backend/README.md` (texto padrão gerado pelo Phoenix) também foi apagado (seção 9.6); o README do projeto é o da raiz.
 
 O Phoenix **também serve o frontend** (`Plug.Static`): página e API ficam na **mesma origem**, então não há CORS e o
 cookie de sessão vai automaticamente nos `fetch`. `GET /` redireciona para `/Pages/mainPage.html`.
-De onde vêm os arquivos:
+De onde vêm os arquivos (decidido em `GameAvalWeb.Frontend`, `lib/game_aval_web/frontend.ex`):
 
 - **Desenvolvimento/teste:** direto da pasta `frontend/` do repositório (`Path.expand("../../../frontend", __DIR__)`).
 - **Produção:** de `priv/frontend` dentro da release (`{:game_aval, "priv/frontend"}`); o `build.sh` copia o frontend
   para lá antes de compilar. `priv/frontend/` está no `.gitignore`.
 
-Só as pastas `Pages`, `Scripts`, `Style` e `assets` são servidas (`only:` no `endpoint.ex`).
+Só as pastas `Pages`, `Scripts`, `Style` e `assets` são servidas (`only:` no `endpoint.ex`). Qualquer outro caminho
+que não seja da API cai na página 404 em HTML (`notFoundPage.html`); caminhos `/api/...` inexistentes respondem 404 em JSON.
 
 ## 4. O que foi feito no backend
 
@@ -78,7 +81,7 @@ a resposta sai por um módulo `*_json.ex`. Erros esperados passam pelo `Fallback
 |---|---|
 | `Accounts` | cadastro, autenticação e edição de perfil (`User`) |
 | `Catalog` | catálogo de jogos, somente leitura (`Game`) |
-| `Reviews` | listar, criar/editar (upsert) e curtir/descurtir (`Review`, `Like`) |
+| `Reviews` | listar, criar/editar (upsert), apagar a própria review e curtir/descurtir (`Review`, `Like`) |
 | `Social` | perfil público, seguir/deixar de seguir, listas, sugestões e "popular" (`Follow`) |
 | `Community` | estatísticas e rankings da Comunidade |
 
@@ -92,7 +95,7 @@ Módulos de apoio (adicionados em 06/12/2026):
 Plugs: `RequireFetchHeader` (CSRF), `FetchCurrentUser` (lê a sessão e põe `current_user` em `conn.assigns`) e `RequireUser`
 (rotas que exigem login: `401`). Tudo o que é derivado (médias, contagens, rankings) é consulta SQL, sem tabela de cache.
 
-### 4.2 Endpoints (22), conforme `router.ex`
+### 4.2 Endpoints (23), conforme `router.ex`
 
 Formatos e mensagens de erro: `docs/api.md`. "login" = exige sessão (senão `401 unauthenticated`).
 
@@ -107,6 +110,7 @@ Formatos e mensagens de erro: `docs/api.md`. "login" = exige sessão (senão `40
 | `GET /api/me/popular-games` | login | jogos populares entre quem sigo |
 | `GET /api/games` · `GET /api/games/:id` | público | catálogo com `ratingAverage`/`ratingCount` calculados |
 | `PUT /api/games/:id/review` | login | cria **ou** edita a review do usuário (upsert) |
+| `DELETE /api/games/:id/review` | login | apaga a review do usuário naquele jogo (e as curtidas dela); devolve a nova média |
 | `GET /api/reviews` | público* | filtros `gameId`, `userId`, `scope=all\|following`, `limit`, `offset` (*`scope=following` exige login) |
 | `PUT` / `DELETE /api/reviews/:id/like` | login | curtir / descurtir (idempotentes) |
 | `GET /api/users/:id` | público | perfil com contagens e `followedByMe` |
@@ -126,10 +130,15 @@ Formatos e mensagens de erro: `docs/api.md`. "login" = exige sessão (senão `40
 - Uma review por usuário por jogo (o `PUT` cria na 1ª vez e edita nas seguintes); o autor vem da sessão, o jogo vem da URL
   e `userId` enviado no corpo é ignorado.
 - Não se curte a própria review nem se segue a si mesmo (`422`). Id que não é UUID válido responde `404`, não `500`.
-- `limit` acima de 100 vira 100; `limit`/`offset` inválidos, `scope` desconhecido e `userId` inválido respondem `400`.
+- `limit` acima de 100 vira 100; `limit`/`offset` inválidos, `offset` acima de 1 bilhão, `scope` desconhecido e
+  `userId` inválido respondem `400`.
 - Médias com 1 casa decimal; mensagens de validação em inglês, prontas para a tela (`error.message`).
-- Erros genéricos (`404`/`500` do Phoenix) também saem no formato do contrato: `{"error": {"code", "message"}}`
-  (`ErrorJSON`).
+- Erros genéricos do Phoenix também saem no formato do contrato: `{"error": {"code", "message"}}` (`ErrorJSON`).
+  O `code` vem do status: 4xx usa o nome (`406` → `not_acceptable`), 5xx é sempre `internal_error`.
+- Campo de texto com tipo errado (ex.: `displayName: 123`) recebe a mesma mensagem do campo, não o genérico "is invalid".
+- Cabeçalhos de segurança do Phoenix (`put_secure_browser_headers`) em todas as respostas, inclusive arquivos do
+  frontend: `content-security-policy: base-uri 'self'; frame-ancestors 'self';` (impede o site dentro de iframe de
+  outro domínio), `x-content-type-options: nosniff`, `referrer-policy` e `x-permitted-cross-domain-policies`.
 
 ## 5. Dados iniciais (seeds)
 
@@ -199,9 +208,9 @@ mix test
 Usa o banco `game_aval_test` (criado sozinho) em modo *sandbox*: cada teste roda isolado e nada fica gravado. Não precisa
 do servidor ligado.
 
-**Resultado em 06/12/2026: 22 testes, 0 falhas.** Arquivos:
+**Resultado em 06/12/2026: 30 testes, 0 falhas.** Arquivos:
 
-- `test/game_aval_web/controllers/api_test.exs` (novo, **20 testes**). Cada teste cria os próprios jogos e usuários.
+- `test/game_aval_web/controllers/api_test.exs` (**28 testes**; 20 no `a80386f` e 8 na revisão da seção 9.6). Cada teste cria os próprios jogos e usuários.
   - **Jogos:** lista e detalhe públicos; jogo inexistente → `404` com `"Game not found."`.
   - **Autenticação:** cadastro abre a sessão e `/api/me` devolve o usuário; cadastro inválido → `422` com os 4 campos;
     e-mail repetido → `422`; login com senha errada → `401` e com a certa (e-mail com espaços/maiúsculas) → `200`;
@@ -213,6 +222,10 @@ do servidor ligado.
   - **Comunidade:** `stats` conta membros, reviews, curtidas e média.
   - **Seeds:** `GameAval.Seeds.run(demo: true)` carrega 5 membros / 20 reviews / 46 curtidas, `most-liked` com
     `period=week` e `period=month` **não vazio**, e rodar de novo não duplica (continua com 14 jogos e 5 membros).
+  - **Adicionados na revisão (9.6):** campo com tipo errado usa a mensagem do campo; `offset` gigante → `400`; apagar
+    a própria review (some da lista, média recalculada, curtidas apagadas, apagar de novo → `404`); jogo inexistente →
+    `404`; sem login → `401`; página 404 em HTML com "Page not found"; `/api/nada` → `404` em JSON; cabeçalhos CSP e
+    `nosniff`; cliente que não aceita JSON → `406` com `code: "not_acceptable"`.
 - `test/game_aval_web/controllers/error_json_test.exs` (**2 testes**): ajustados para o formato de erro do contrato
   (antes esperavam o formato padrão do Phoenix e falhavam).
 - `test/support/conn_case.ex`: removido `use GameAvalWeb, :verified_routes` (essa função não existe mais no projeto e
@@ -234,7 +247,8 @@ Outro endereço: `set BASE_URL=http://localhost:4001` antes do `node` (no PowerS
 O script **cria dados** (um usuário `tester_...` e uma review do Demo no Jedi Survivor): rode `mix ecto.reset` depois
 para limpar. **Não rode contra o site de produção.**
 
-**Resultados em 06/12/2026: 124 verificações OK, 0 falhas** em dois cenários:
+**Resultados em 06/12/2026: 124 verificações OK, 0 falhas** em dois cenários (depois da revisão da seção 9.6, com as
+seções novas: **134 OK, 0 falhas** no servidor de desenvolvimento com banco zerado):
 1. servidor de desenvolvimento (`mix phx.server`, porta 4000), banco recém-semeado;
 2. **release de produção** gerada pelo `build.sh` (porta 4001, banco separado, `SEED_DEMO=true`), simulando o Render.
 
@@ -255,6 +269,10 @@ Cobre:
 - Curtidas e follows: idempotência, `422` (própria review / a si mesmo), `404` (inexistente ou id inválido).
 - Review: criar e editar (autor da sessão, `createdAt` fixo, `updatedAt` muda, média recalculada, uma review por jogo),
   validação com as 3 mensagens, corpo vazio, jogo inexistente.
+- Apagar review (Demo, Jedi Survivor): média volta a 4.0 com 1 review, apagar de novo → `404`, jogo inexistente →
+  `404`, sem login → `401`, `stats` volta a 20 reviews.
+- Erros e página 404: `offset` gigante → `400`; caminho inexistente → página HTML com status `404`; `/api/nao-existe` →
+  `404` em JSON; cabeçalho CSP presente.
 
 ### 7.3 Teste no navegador (06/12/2026)
 
@@ -278,10 +296,11 @@ curl http://localhost:4000/api/games/rdr2
 
 ## 8. Escopo da verificação (transparência)
 
-Verificado em 06/12/2026: `mix test` (22/22), `smoke-api.mjs` (124/124) no servidor de desenvolvimento e na release de
-produção, testes no navegador (local e produção, seção 7.3), build de produção (`build.sh`) e deploy no Render.
+Verificado em 06/12/2026: `mix test` (30/30), `smoke-api.mjs` (134/134 no servidor de desenvolvimento; 124/124 na release
+de produção antes da revisão da seção 9.6), testes no navegador (local e produção, seção 7.3), build de produção (`build.sh`) e deploy no Render.
 **Não verificado:** concorrência, carga, limite de tentativas de login (**não há rate limit**), navegadores além do
-Chromium, e o comportamento depois que o banco gratuito do Render expirar (seção 11).
+Chromium, e o comportamento depois que o banco gratuito do Render expirar (seção 11). As mudanças da seção 9.6 só
+chegam ao site no ar depois do push e de um novo deploy manual no Render.
 
 ## 9. O que foi feito em 06/12/2026
 
@@ -377,6 +396,43 @@ semana/mês no `smoke-api.mjs`. Detalhes e resultados na seção 7.
   Live Server; tecnologias com `pbkdf2_elixir` e Render; estrutura de pastas atualizada; seções novas "Como rodar no seu
   computador", "Testes" e "Deploy no Render" (configurações e variáveis, sem valores secretos).
 - **Este arquivo**: reescrito com tudo o que está nesta seção.
+
+### 9.6 Revisão geral do código (correções e "apagar review")
+
+Uma revisão completa (código, regras do trabalho e testes no site local e no ar) achou os problemas abaixo; todos foram
+corrigidos.
+
+| Problema encontrado | Correção |
+|---|---|
+| `offset=99999999999999999999` derrubava a consulta com erro `500` (número não cabe no inteiro do PostgreSQL) | `GameAval.Pagination` aceita `offset` até 1.000.000.000; acima disso `400 bad_request` |
+| No celular/tablet (≤ 992px) o menu do topo sumia e não havia como abrir | `Scripts/siteMenu.js` cria o botão ☰ (com `aria-expanded`/`aria-label`); abre os links numa lista abaixo do cabeçalho; fecha ao clicar num link, com Esc ou ao voltar para tela grande. CSS em `style.css` (`.menu-toggle`, `.is-menu-open`). Incluído nas 8 páginas |
+| `displayName: 123` (tipo errado) respondia o genérico "is invalid" | `User.normalize/1` transforma valor que não é texto em `nil`, então sai a mensagem do próprio campo |
+| `406` (cliente que não aceita JSON) vinha com `code: "internal_error"` | `ErrorJSON.render/2` deriva o código do status (4xx → nome do status; 5xx → `internal_error`) |
+| Página inexistente (ex.: `/Pages/nada.html`) mostrava JSON cru | Rota final `get "/*path"` → `PageController.not_found/2`: `/api/...` responde JSON; o resto recebe `Pages/notFoundPage.html` com status `404` (usa `<base href="/Pages/">` para os links funcionarem em qualquer caminho) |
+| Sem cabeçalhos de segurança | `put_secure_browser_headers` no `endpoint.ex`, antes do `Plug.Static` (vale para tudo) |
+| Listas cortadas em 100 itens (reviews do jogo/perfil, seguidores) e "Show more" da Comunidade só mostrava o que já tinha baixado | `fetchAll()` em `api.js` busca de 100 em 100 até `total`; `listAllReviews()` no `reviewStore.js`; `followStore.js` não força mais `limit=100`; "Show more" da Comunidade pede a próxima página com `offset` |
+| Função `make`/`create` copiada em 8 arquivos JS | Um só `Scripts/dom.js` exportando `make(tag, className, content)` |
+| `backend/README.md` era o texto padrão do Phoenix | Apagado |
+
+**Funcionalidade nova: apagar a própria review.**
+
+- Backend: `DELETE /api/games/:id/review` (rota no escopo que exige login) → `Reviews.delete_review/2` →
+  `ReviewController.delete/2`. Resposta `200` com `{"game": {"id", "ratingAverage", "ratingCount"}}` (média já
+  recalculada). As curtidas da review somem junto (chave estrangeira com `on_delete: :delete_all`). Jogo inexistente ou
+  sem review → `404`; sem login → `401`. Documentado no `api.md` (linha 10 da tabela e seção própria).
+- Frontend: `reviewStore.deleteReview(gameId)` atualiza a média no cache do catálogo. No modal (`reviewModal.js`) aparece o
+  botão vermelho **"Delete review"** só quando a pessoa está editando uma review que já existe; pede confirmação
+  (`confirm`) e, se der certo, a página do jogo e o perfil se redesenham e mostram "Your review was deleted.".
+
+Arquivos novos: `backend/lib/game_aval_web/frontend.ex` (onde ficam os arquivos do frontend em cada ambiente; substitui o
+antigo `@frontend_dir` do `endpoint.ex`), `frontend/Scripts/dom.js`, `frontend/Scripts/siteMenu.js`,
+`frontend/Pages/notFoundPage.html`.
+
+**Conferido no navegador (local):** menu ☰ abre e fecha no tamanho de celular (375×812); página 404 em `/Pages/nada.html`
+e `/a/b/c`; logado como Demo, "Delete review" na página do Elden Ring (4.7 com 3 reviews → 4.5 com 2) e no perfil
+(3 → 2 reviews, média 4.7 → 4.5); "Show more" na Comunidade (12 restantes → 6). Depois, `mix ecto.reset` para limpar.
+
+**Fica para a F3 (11/12/2026):** testes Playwright no navegador.
 
 ## 10. O que falta / cuidados
 

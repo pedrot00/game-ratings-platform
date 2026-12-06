@@ -1,6 +1,6 @@
 import { loadGames, getGameById } from "./catalog.js";
 import { loadCurrentUser, loginUrl } from "./session.js";
-import { listReviews, saveReview } from "./reviewStore.js";
+import { listAllReviews, saveReview, deleteReview } from "./reviewStore.js";
 import { createReviewCard } from "./reviewCards.js";
 import { mountReviewModal } from "./reviewModal.js";
 
@@ -66,7 +66,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let myReview = null;
 
   async function renderReviews() {
-    const { reviews, total } = await listReviews({ gameId: game.id });
+    const { reviews, total } = await listAllReviews({ gameId: game.id });
     myReview = viewerId ? reviews.find(review => review.userId === viewerId) ?? null : null;
     list.replaceChildren(...reviews.map(review => createReviewCard(review, { currentUserId: viewerId, viewerId })));
     count.textContent = `${total} community review${total === 1 ? "" : "s"}`;
@@ -80,6 +80,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderRating();
       await renderReviews();
       feedback.textContent = "Your review was saved.";
+      feedback.hidden = false;
+    },
+    onDelete: async ({ gameId }) => {
+      await deleteReview(gameId);
+      renderRating();
+      await renderReviews();
+      feedback.textContent = "Your review was deleted.";
       feedback.hidden = false;
     }
   });

@@ -31,6 +31,20 @@ export async function api(path, { method = "GET", body } = {}) {
   return data;
 }
 
+// Busca TODAS as paginas de uma lista paginada (a API devolve no maximo 100 por vez).
+// fetchAll("/reviews", "reviews", { gameId: "rdr2" }) -> { reviews: [...todas], total }
+export async function fetchAll(path, key, params = {}) {
+  const items = [];
+  let total = 0;
+  do {
+    const page = await api(`${path}${query({ ...params, limit: 100, offset: items.length })}`);
+    items.push(...page[key]);
+    total = page.total;
+    if (page[key].length === 0) break;
+  } while (items.length < total);
+  return { [key]: items, total };
+}
+
 // Monta a query string ignorando valores vazios: query({ gameId: "rdr2", limit: 6 }) -> "?gameId=rdr2&limit=6"
 export function query(params = {}) {
   const search = new URLSearchParams();

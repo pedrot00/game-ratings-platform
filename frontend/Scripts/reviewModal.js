@@ -1,8 +1,9 @@
 import { getGameById } from "./catalog.js";
 
-// Componente independente da pagina. O Perfil reutilizara exatamente este modal.
-// A persistencia fica a cargo de quem chama, via onSave(payload).
-export function mountReviewModal({ onSave }) {
+// Componente independente da pagina, usado no Jogo e no Perfil.
+// A persistencia fica a cargo de quem chama: onSave(payload) e, ao editar, onDelete({ gameId }).
+// O botao "Delete review" so aparece ao editar uma review existente e se onDelete foi passado.
+export function mountReviewModal({ onSave, onDelete }) {
   const dialog = document.createElement("dialog");
   dialog.className = "review-dialog";
   dialog.setAttribute("aria-labelledby", "review-dialog-title");
@@ -38,6 +39,7 @@ export function mountReviewModal({ onSave }) {
       </div>
       <p id="review-form-error" class="review-form-error" role="alert" hidden></p>
       <footer class="review-dialog-actions">
+        <button class="review-button-danger" type="button" data-delete hidden>Delete review</button>
         <button class="review-button-secondary" type="button" data-cancel>Cancel</button>
         <button class="review-button-primary" type="submit">Save review</button>
       </footer>
@@ -51,6 +53,7 @@ export function mountReviewModal({ onSave }) {
   const ratingHint = dialog.querySelector("#review-rating-description");
   const error = dialog.querySelector("#review-form-error");
   const submit = form.querySelector('[type="submit"]');
+  const remove = form.querySelector("[data-delete]");
   let gameId = null;
   let lastFocus = null;
 
@@ -98,6 +101,22 @@ export function mountReviewModal({ onSave }) {
     }
   });
 
+  remove.addEventListener("click", async () => {
+    const game = getGameById(gameId);
+    if (!window.confirm(`Delete your review of ${game?.title || "this game"}? This cannot be undone.`)) return;
+    error.hidden = true;
+    remove.disabled = true;
+    try {
+      await onDelete({ gameId });
+      close();
+    } catch (cause) {
+      error.textContent = cause?.message || "Unable to delete the review.";
+      error.hidden = false;
+    } finally {
+      remove.disabled = false;
+    }
+  });
+
   return {
     open({ gameId: nextGameId, review = null }) {
       const game = getGameById(nextGameId);
@@ -111,6 +130,7 @@ export function mountReviewModal({ onSave }) {
       title.value = review?.title ?? "";
       body.value = review?.body ?? "";
       inputs.forEach(input => { input.checked = Number(input.value) === review?.rating; });
+      remove.hidden = !(review && typeof onDelete === "function");
       paintStars();
       dialog.showModal();
       title.focus();

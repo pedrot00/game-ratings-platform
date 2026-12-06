@@ -14,19 +14,17 @@ defmodule GameAvalWeb.Endpoint do
     max_age: 7 * 24 * 60 * 60
   ]
 
-  # Serve o frontend (pasta frontend/, irmã de backend/) na mesma origem da API.
-  # __DIR__ = backend/lib/game_aval_web, então ../../../frontend = <raiz do repo>/frontend
-  # (não depende de onde o `mix` foi executado).
-  # Ex.: /Pages/mainPage.html, /Scripts/mainPage.js, /assets/images/elden-ring.jpg
-  # Em produção (release no Render) a pasta do repo não existe: o build.sh copia o frontend
-  # para priv/frontend, que vai dentro da release.
-  @frontend_dir if Mix.env() == :prod,
-                  do: {:game_aval, "priv/frontend"},
-                  else: Path.expand("../../../frontend", __DIR__)
+  # Cabeçalhos de segurança em todas as respostas (páginas, arquivos e API):
+  # impedem que outro site exiba o GameAval.io dentro de um <iframe> (clickjacking),
+  # que o navegador "adivinhe" o tipo de um arquivo e limitam o Referer enviado.
+  plug :put_security_headers
 
+  # Serve o frontend na mesma origem da API (ver GameAvalWeb.Frontend: pasta frontend/ em
+  # desenvolvimento, priv/frontend na release de produção).
+  # Ex.: /Pages/mainPage.html, /Scripts/mainPage.js, /assets/images/elden-ring.jpg
   plug Plug.Static,
     at: "/",
-    from: @frontend_dir,
+    from: GameAvalWeb.Frontend.static_from(),
     only: ~w(Pages Scripts Style assets)
 
   # Recarrega o código em desenvolvimento (só existe quando code_reloader: true no dev.exs).
@@ -45,4 +43,6 @@ defmodule GameAvalWeb.Endpoint do
   plug Plug.Head
   plug Plug.Session, @session_options
   plug GameAvalWeb.Router
+
+  defp put_security_headers(conn, _opts), do: Phoenix.Controller.put_secure_browser_headers(conn)
 end

@@ -3,13 +3,7 @@
 import { listFollowers, listFollowing } from "./followStore.js";
 import { createFollowButton } from "./followButton.js";
 import { createPersonRow } from "./activityCards.js";
-
-const make = (tag, className = "", content = "") => {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.textContent = content;
-  return element;
-};
+import { make } from "./dom.js";
 
 export function mountProfileFollow({ user, isOwner, viewerId, onSaved }) {
   const slot = document.getElementById("profile-follow-slot");

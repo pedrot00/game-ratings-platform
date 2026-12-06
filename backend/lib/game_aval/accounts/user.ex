@@ -102,10 +102,15 @@ defmodule GameAval.Accounts.User do
   # ---- auxiliares ----
 
   # O JSON usa camelCase; o schema usa snake_case.
+  # Valor que não é texto (ex.: displayName: 123) vira nil e cai na mensagem do campo
+  # ("Display name must be 2–60 characters."), em vez do genérico "is invalid" do Ecto.
+  @text_fields ~w(display_name username email password bio)
+
   defp normalize(attrs) when is_map(attrs) do
-    Map.new(attrs, fn
-      {"displayName", value} -> {"display_name", value}
-      other -> other
+    Map.new(attrs, fn {key, value} ->
+      key = if key == "displayName", do: "display_name", else: key
+      value = if key in @text_fields and not is_binary(value), do: nil, else: value
+      {key, value}
     end)
   end
 

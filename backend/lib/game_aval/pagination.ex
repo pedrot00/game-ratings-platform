@@ -5,10 +5,13 @@ defmodule GameAval.Pagination do
   - `limit` ausente  -> usa o padrão informado (50 se nada for dito; `nil` = sem limite)
   - `limit` acima de 100 -> vira 100
   - `limit` ou `offset` que não sejam inteiros válidos -> 400 bad_request
+  - `offset` acima de 1 bilhão -> 400 bad_request (números gigantes nem cabem no tipo
+    inteiro do PostgreSQL e derrubariam a consulta com erro 500)
   """
   import Ecto.Query, only: [limit: 2, offset: 2]
 
   @max_limit 100
+  @max_offset 1_000_000_000
 
   @doc "Devolve {:ok, limit, offset} ou {:error, {:bad_request, mensagem}}."
   def parse(params, opts \\ []) do
@@ -37,7 +40,7 @@ defmodule GameAval.Pagination do
 
   defp parse_offset(value) do
     case to_int(value) do
-      {:ok, n} when n >= 0 -> {:ok, n}
+      {:ok, n} when n >= 0 and n <= @max_offset -> {:ok, n}
       _ -> {:error, {:bad_request, "Invalid offset."}}
     end
   end

@@ -35,12 +35,16 @@ defmodule GameAvalWeb.ErrorJSON do
   def render("400.json", _assigns), do: body(:bad_request, "Invalid JSON or parameter.")
   def render("404.json", _assigns), do: body(:not_found, "Not found.")
 
+  # Outros erros do Phoenix (ex.: 406 quando o cliente não aceita JSON, 500).
+  # 4xx usa o nome do status ("not_acceptable"); 5xx é sempre "internal_error".
   def render(template, _assigns) do
-    %{
-      error: %{
-        code: "internal_error",
-        message: Phoenix.Controller.status_message_from_template(template)
-      }
-    }
+    status = template |> String.split(".") |> hd() |> String.to_integer()
+
+    code =
+      if status >= 500,
+        do: "internal_error",
+        else: status |> Plug.Conn.Status.reason_atom() |> Atom.to_string()
+
+    %{error: %{code: code, message: Phoenix.Controller.status_message_from_template(template)}}
   end
 end

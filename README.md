@@ -54,7 +54,7 @@ Pessoas que possuem **interesse em jogos eletrônicos** e que buscam:
 3. **Pesquisa de Jogos** — Busca por nome e filtragem por gênero, plataforma, data de lançamento e avaliação.
 4. **Página de Detalhes do Jogo** — Nome, descrição, gênero, desenvolvedora, publicadora, data de lançamento e plataformas.
 5. **Avaliação de Jogos** — Atribuição de notas e média da comunidade, calculada a partir das avaliações.
-6. **Publicação de Avaliações e Opiniões** — Avaliações escritas por usuários (uma por usuário e jogo, editável).
+6. **Publicação de Avaliações e Opiniões** — Avaliações escritas por usuários (uma por usuário e jogo, editável e removível pelo autor).
 7. **Sistema de Seguir Usuários** — Acompanhar as avaliações de outros jogadores.
 8. **Feed de Atividades** — Avaliações recentes de quem o usuário segue.
 9. **Interação entre Usuários** — Curtidas em avaliações.

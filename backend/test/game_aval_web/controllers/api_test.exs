@@ -77,6 +77,20 @@ defmodule GameAvalWeb.ApiTest do
                json_response(api(conn, :get, "/api/me"), 200)
     end
 
+    test "campo com tipo errado (número no lugar de texto) usa a mensagem do campo", %{conn: conn} do
+      conn =
+        api(conn, :post, "/api/auth/register", %{
+          displayName: 123,
+          username: "tipo_errado",
+          email: "tipo@example.com",
+          password: 12_345_678
+        })
+
+      assert %{"error" => %{"fields" => fields}} = json_response(conn, 422)
+      assert fields["displayName"] == "Display name must be 2–60 characters."
+      assert fields["password"] == "Password must be at least 8 characters."
+    end
+
     test "cadastro inválido: 422 com os campos", %{conn: conn} do
       conn = api(conn, :post, "/api/auth/register", %{displayName: "", username: "a b", email: "x", password: "123"})
 
@@ -175,6 +189,38 @@ defmodule GameAvalWeb.ApiTest do
     test "parâmetro inválido: 400", %{conn: conn} do
       assert %{"error" => %{"code" => "bad_request"}} = json_response(api(conn, :get, "/api/reviews?limit=abc"), 400)
     end
+
+    test "offset gigante: 400 (antes derrubava a consulta com 500)", %{conn: conn} do
+      conn = api(conn, :get, "/api/reviews?offset=99999999999999999999")
+      assert %{"error" => %{"code" => "bad_request", "message" => "Invalid offset."}} = json_response(conn, 400)
+    end
+
+    test "apagar a própria review: some da lista, a média volta e as curtidas vão junto" do
+      {ana, _} = register("ana_del")
+      {bia, _} = register("bia_del")
+      %{"review" => %{"id" => review_id}} = json_response(review(ana, "rdr2", 5), 200)
+      json_response(review(bia, "rdr2", 3), 200)
+      json_response(api(recycle(bia), :put, "/api/reviews/#{review_id}/like"), 200)
+
+      assert %{"game" => %{"id" => "rdr2", "ratingAverage" => 3.0, "ratingCount" => 1}} =
+               json_response(api(recycle(ana), :delete, "/api/games/rdr2/review"), 200)
+
+      assert %{"total" => 1} = json_response(api(build_conn(), :get, "/api/reviews?gameId=rdr2"), 200)
+      assert %{"likes" => 0} = json_response(api(build_conn(), :get, "/api/community/stats"), 200)
+
+      # De novo: não há mais review para apagar.
+      assert %{"error" => %{"message" => "Review not found."}} =
+               json_response(api(recycle(ana), :delete, "/api/games/rdr2/review"), 404)
+    end
+
+    test "apagar review: jogo inexistente 404 e sem login 401" do
+      {ana, _} = register("cid_del")
+
+      assert %{"error" => %{"message" => "Game not found."}} =
+               json_response(api(ana, :delete, "/api/games/nao-existe/review"), 404)
+
+      assert json_response(api(build_conn(), :delete, "/api/games/rdr2/review"), 401)
+    end
   end
 
   # ------------------------------------------------------------ curtidas e seguir
@@ -258,6 +304,35 @@ defmodule GameAvalWeb.ApiTest do
       assert %{"games" => games} = json_response(api(build_conn(), :get, "/api/games"), 200)
       assert length(games) == 14
       assert %{"members" => 5} = json_response(api(build_conn(), :get, "/api/community/stats"), 200)
+    end
+  end
+
+  # ------------------------------------------------------------ páginas e cabeçalhos
+
+  describe "páginas e cabeçalhos" do
+    test "página que não existe mostra a página 404 do site (HTML)", %{conn: conn} do
+      conn = get(conn, "/Pages/nada.html")
+      assert html_response(conn, 404) =~ "Page not found"
+    end
+
+    test "rota /api que não existe continua respondendo JSON", %{conn: conn} do
+      assert %{"error" => %{"code" => "not_found"}} = json_response(get(conn, "/api/nada"), 404)
+    end
+
+    test "respostas trazem os cabeçalhos de segurança", %{conn: conn} do
+      conn = get(conn, "/api/games")
+      # frame-ancestors 'self': outro site não pode exibir o GameAval.io num <iframe>.
+      assert [csp] = get_resp_header(conn, "content-security-policy")
+      assert csp =~ "frame-ancestors 'self'"
+      assert get_resp_header(conn, "x-content-type-options") == ["nosniff"]
+    end
+
+    test "cliente que não aceita JSON: 406 com code not_acceptable", %{conn: conn} do
+      # Nos testes o Phoenix lança o erro; assert_error_sent confere a resposta que iria ao cliente.
+      {406, _headers, body} =
+        assert_error_sent(406, fn -> conn |> put_req_header("accept", "text/html") |> get("/api/games") end)
+
+      assert %{"error" => %{"code" => "not_acceptable"}} = Jason.decode!(body)
     end
   end
 end

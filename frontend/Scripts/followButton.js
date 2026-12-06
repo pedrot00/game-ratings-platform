@@ -1,12 +1,6 @@
 import { setFollowing } from "./followStore.js";
 import { loginUrl } from "./session.js";
-
-const make = (tag, className = "", content = "") => {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.textContent = content;
-  return element;
-};
+import { make } from "./dom.js";
 
 // Botao Follow/Following reutilizado no perfil e no feed.
 // target: a pessoa (vem da API com followedByMe). Visitante que clica vai para o login.

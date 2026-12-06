@@ -1,15 +1,9 @@
 import { setLiked } from "./likeStore.js";
 import { loginUrl } from "./session.js";
+import { make } from "./dom.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 export const LIKE_EVENT = "gameaval:like-change";
-
-const make = (tag, className = "", content = "") => {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.textContent = content;
-  return element;
-};
 
 // Coracao desenhado aqui para nao depender do sprite de icones de cada pagina.
 function createHeart() {

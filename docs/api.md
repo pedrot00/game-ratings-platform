@@ -57,7 +57,7 @@ Formato único:
 
 ### Paginação
 
-Listas que podem crescer aceitam `limit` e `offset` (padrão `limit=50`, máximo `100`, `offset=0`) e devolvem `total`. O frontend usa `total` para exibir "Load more (N left)".
+Listas que podem crescer aceitam `limit` e `offset` (padrão `limit=50`, máximo `100`, `offset=0`, `offset` até 1.000.000.000) e devolvem `total`. Valores inválidos ou fora desses limites respondem `400`. O frontend usa `total` para exibir "Load more (N left)".
 
 ---
 
@@ -151,19 +151,20 @@ Listas que podem crescer aceitam `limit` e `offset` (padrão `limit=50`, máximo
 | 7 | `GET /api/games/:id` | público | `gamePage` |
 | 8 | `GET /api/reviews` | público\* | jogo, perfil, feed, home, comunidade |
 | 9 | `PUT /api/games/:id/review` | login | `gamePage`, `profilePage` |
-| 10 | `PUT /api/reviews/:id/like` | login | botão de curtir |
-| 11 | `DELETE /api/reviews/:id/like` | login | botão de curtir |
-| 12 | `GET /api/users/:id` | público | `profilePage` |
-| 13 | `GET /api/users/:id/following` | público | `profileFollow` |
-| 14 | `GET /api/users/:id/followers` | público | `profileFollow` |
-| 15 | `PUT /api/users/:id/follow` | login | botão Follow |
-| 16 | `DELETE /api/users/:id/follow` | login | botão Follow |
-| 17 | `GET /api/me/suggested-users` | login | `activityPage` |
-| 18 | `GET /api/me/popular-games` | login | `activityPage` |
-| 19 | `GET /api/community/stats` | público | `communityPage` |
-| 20 | `GET /api/community/most-liked` | público | `communityPage` |
-| 21 | `GET /api/community/top-games` | público | `communityPage` |
-| 22 | `GET /api/community/top-reviewers` | público | `communityPage` |
+| 10 | `DELETE /api/games/:id/review` | login | `gamePage`, `profilePage` (modal de review) |
+| 11 | `PUT /api/reviews/:id/like` | login | botão de curtir |
+| 12 | `DELETE /api/reviews/:id/like` | login | botão de curtir |
+| 13 | `GET /api/users/:id` | público | `profilePage` |
+| 14 | `GET /api/users/:id/following` | público | `profileFollow` |
+| 15 | `GET /api/users/:id/followers` | público | `profileFollow` |
+| 16 | `PUT /api/users/:id/follow` | login | botão Follow |
+| 17 | `DELETE /api/users/:id/follow` | login | botão Follow |
+| 18 | `GET /api/me/suggested-users` | login | `activityPage` |
+| 19 | `GET /api/me/popular-games` | login | `activityPage` |
+| 20 | `GET /api/community/stats` | público | `communityPage` |
+| 21 | `GET /api/community/most-liked` | público | `communityPage` |
+| 22 | `GET /api/community/top-games` | público | `communityPage` |
+| 23 | `GET /api/community/top-reviewers` | público | `communityPage` |
 
 \* `scope=following` exige login.
 
@@ -264,6 +265,16 @@ Cria **ou** edita a review do usuário logado para esse jogo (no máximo uma por
 ```
 
 `game` traz a nova média para a tela atualizar o cabeçalho. Ao editar, `createdAt` permanece e `updatedAt` muda.
+
+#### `DELETE /api/games/:id/review` → `200`
+
+Apaga a review do usuário logado para esse jogo (só a própria: o autor vem da sessão). As curtidas dessa review são apagadas junto. Sem corpo.
+
+```json
+{ "game": { "id": "rdr2", "ratingAverage": 4.5, "ratingCount": 2 } }
+```
+
+`404` com `"Game not found."` se o jogo não existe e com `"Review not found."` se o usuário não tem review nesse jogo.
 
 ---
 

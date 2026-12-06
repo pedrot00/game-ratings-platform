@@ -20,8 +20,8 @@ export async function getMostLikedReviews({ period = "all", limit = 6 } = {}) {
 }
 
 // { reviews, total } — scope "all" (todos) ou "following" (exige login).
-export async function getLatestReviews({ scope = "all", limit = 6 } = {}) {
-  return api(`/reviews${query({ scope, limit })}`);
+export async function getLatestReviews({ scope = "all", limit = 6, offset = 0 } = {}) {
+  return api(`/reviews${query({ scope, limit, offset })}`);
 }
 
 // [{ gameId, reviews, likes, average }]

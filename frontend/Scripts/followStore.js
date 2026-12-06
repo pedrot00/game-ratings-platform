@@ -8,10 +8,11 @@ export async function setFollowing(userId, following) {
 }
 
 // Listas de pessoas (cada uma traz followedByMe): { users: [...], total }
-export async function listFollowing(userId, { limit = 100 } = {}) {
+// Sem limit a API devolve a lista inteira.
+export async function listFollowing(userId, { limit } = {}) {
   return api(`/users/${encodeURIComponent(userId)}/following${query({ limit })}`);
 }
 
-export async function listFollowers(userId, { limit = 100 } = {}) {
+export async function listFollowers(userId, { limit } = {}) {
   return api(`/users/${encodeURIComponent(userId)}/followers${query({ limit })}`);
 }

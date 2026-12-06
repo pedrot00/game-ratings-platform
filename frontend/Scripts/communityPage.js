@@ -7,6 +7,7 @@ import {
   LIKE_PERIODS, getCommunityStats, getMostLikedReviews, getLatestReviews,
   getGamesInConversation, getTopReviewers
 } from "./communityStore.js";
+import { make } from "./dom.js";
 
 const LIKED_LIMIT = 6;
 const LATEST_PAGE_SIZE = 6;
@@ -17,12 +18,6 @@ const LATEST_TABS = [
   { id: "following", label: "People you follow" }
 ];
 
-const make = (tag, className = "", content = "") => {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.textContent = content;
-  return element;
-};
 const byId = id => document.getElementById(id);
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -81,7 +76,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   const latestEmpty = byId("latest-empty");
   const latestMore = byId("latest-more");
   const feedback = byId("community-feedback");
-  let latestShown = LATEST_PAGE_SIZE;
+  let latestReviews = [];
+  let latestTotal = 0;
 
   const [viewer] = await Promise.all([loadCurrentUser(), loadGames()]);
   const viewerId = viewer?.id ?? null;
@@ -154,13 +150,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ---- Reviews mais recentes
-  const latestTabs = mountTabs(byId("latest-filters"), LATEST_TABS, "everyone", () => {
-    latestShown = LATEST_PAGE_SIZE;
-    renderLatest().catch(showError);
-  });
-  latestMore.addEventListener("click", () => { latestShown += LATEST_PAGE_SIZE; renderLatest().catch(showError); });
+  const latestTabs = mountTabs(byId("latest-filters"), LATEST_TABS, "everyone", () => renderLatest().catch(showError));
+  // "Show more" busca so a proxima pagina (offset) e junta as reviews na lista.
+  latestMore.addEventListener("click", () => renderLatest({ append: true }).catch(showError));
 
-  async function renderLatest() {
+  async function renderLatest({ append = false } = {}) {
     const following = latestTabs.value === "following";
     if (following && !viewerId) {
       latestList.replaceChildren();
@@ -176,8 +170,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    const { reviews, total } = await getLatestReviews({ scope: following ? "following" : "all", limit: latestShown });
-    latestList.replaceChildren(...reviews.map(review => createReviewCard(review, { currentUserId: viewerId, viewerId, onLikeChange })));
+    const page = await getLatestReviews({
+      scope: following ? "following" : "all",
+      limit: LATEST_PAGE_SIZE,
+      offset: append ? latestReviews.length : 0
+    });
+    latestReviews = append ? [...latestReviews, ...page.reviews] : page.reviews;
+    latestTotal = page.total;
+    const total = latestTotal;
+    latestList.replaceChildren(...latestReviews.map(review => createReviewCard(review, { currentUserId: viewerId, viewerId, onLikeChange })));
     byId("latest-count").textContent = total ? plural(total, "review") : "";
 
     latestEmpty.hidden = total > 0;
@@ -187,7 +188,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? "Follow a few players from the Top reviewers list and their reviews will show up here."
         : "Be the first to review a game.";
     }
-    const remaining = total - reviews.length;
+    const remaining = total - latestReviews.length;
     latestMore.hidden = remaining <= 0;
     latestMore.textContent = `Show more (${remaining} left)`;
   }

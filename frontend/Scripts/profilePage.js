@@ -1,16 +1,10 @@
 import { loadGames, getGames, getGameById } from "./catalog.js";
 import { loadCurrentUser, loginUrl } from "./session.js";
 import { getUser } from "./userStore.js";
-import { listReviews, saveReview } from "./reviewStore.js";
+import { listAllReviews, saveReview, deleteReview } from "./reviewStore.js";
 import { createReviewCard } from "./reviewCards.js";
 import { mountReviewModal } from "./reviewModal.js";
-
-const make = (tag, className = "", content = "") => {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.textContent = content;
-  return element;
-};
+import { make } from "./dom.js";
 
 function displayDate(date) {
   return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" })
@@ -92,6 +86,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       await load();
       feedback.textContent = "Your review was saved.";
       feedback.hidden = false;
+    },
+    async onDelete({ gameId }) {
+      await deleteReview(gameId);
+      await load();
+      feedback.textContent = "Your review was deleted.";
+      feedback.hidden = false;
     }
   }) : null;
 
@@ -100,7 +100,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function load() {
-    ({ reviews } = await listReviews({ userId: user.id }));
+    ({ reviews } = await listAllReviews({ userId: user.id }));
     render();
   }
 

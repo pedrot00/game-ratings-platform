@@ -365,6 +365,24 @@ async function main() {
   r = await visitor.get("/api/community/stats");
   eq("stats depois dos testes: 21 reviews, 46 curtidas", [r.json?.reviews, r.json?.likes], [21, 46]);
 
+  // ------------------------------------------------------------ apagar review
+  section("Apagar review (demo, Jedi Survivor)");
+  r = await demo.del("/api/games/jedi/review");
+  eq("DELETE review: 200 e média volta a ser só a do Leo", [r.status, r.json?.game], [200, { id: "jedi", ratingAverage: 4, ratingCount: 1 }]);
+  eq("review sumiu da lista do jogo", (await visitor.get("/api/reviews?gameId=jedi")).json?.total, 1);
+  err("apagar de novo: 404", await demo.del("/api/games/jedi/review"), 404, "not_found", "Review not found.");
+  err("apagar em jogo inexistente: 404", await demo.del("/api/games/nao-existe/review"), 404, "not_found", "Game not found.");
+  err("apagar sem login: 401", await visitor.del("/api/games/rdr2/review"), 401, "unauthenticated");
+  eq("stats depois de apagar: 20 reviews", (await visitor.get("/api/community/stats")).json?.reviews, 20);
+
+  // ------------------------------------------------------------ erros e página 404
+  section("Erros e página 404");
+  err("offset gigante: 400 (não 500)", await visitor.get("/api/reviews?offset=99999999999999999999"), 400, "bad_request", "Invalid offset.");
+  r = await visitor.get("/Pages/nao-existe.html");
+  check("página inexistente: 404 com a página do site", r.status === 404 && r.text.includes("Page not found"));
+  err("rota /api inexistente: 404 em JSON", await visitor.get("/api/nao-existe"), 404, "not_found");
+  check("cabeçalho de segurança (frame-ancestors)", (r.headers.get("content-security-policy") ?? "").includes("frame-ancestors 'self'"));
+
   // ------------------------------------------------------------ resumo
   console.log(`\n${"=".repeat(50)}\n${passed} verificações OK, ${failures.length} falharam`);
   if (failures.length > 0) {

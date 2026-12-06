@@ -100,6 +100,26 @@ defmodule GameAval.Reviews do
   end
 
   # ------------------------------------------------------------------
+  # Apagar (DELETE /api/games/:id/review)
+  # ------------------------------------------------------------------
+
+  @doc """
+  Apaga a review do usuário para o jogo (só a própria: o autor vem da sessão).
+  As curtidas dela somem junto (on_delete: :delete_all na migration).
+  Devolve {:ok, %{average: _, count: _}} com a nova média do jogo,
+  {:error, {:not_found, "Game not found."}} ou {:error, {:not_found, "Review not found."}}.
+  """
+  def delete_review(user, game_id) do
+    with %Game{} <- Repo.get(Game, game_id) || {:error, {:not_found, "Game not found."}},
+         %Review{} = review <-
+           Repo.get_by(Review, user_id: user.id, game_id: game_id) ||
+             {:error, {:not_found, "Review not found."}} do
+      Repo.delete!(review)
+      {:ok, Catalog.rating_stats(game_id)}
+    end
+  end
+
+  # ------------------------------------------------------------------
   # Curtidas (PUT / DELETE /api/reviews/:id/like) — ambas idempotentes
   # ------------------------------------------------------------------
 

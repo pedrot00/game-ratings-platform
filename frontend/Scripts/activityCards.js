@@ -1,13 +1,7 @@
 import { getGameById } from "./catalog.js";
 import { createFollowButton } from "./followButton.js";
 import { createLikeButton } from "./likeButton.js";
-
-const make = (tag, className = "", content = "") => {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.textContent = content;
-  return element;
-};
+import { make } from "./dom.js";
 
 const DAY = 86_400_000;
 const dateFormat = options => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...options });

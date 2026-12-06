@@ -42,6 +42,14 @@ defmodule GameAvalWeb.ReviewController do
     end
   end
 
+  # DELETE /api/games/:id/review -> 200 {game: {id, ratingAverage, ratingCount}}
+  # Apaga a review do usuário logado para o jogo. 404 se o jogo ou a review não existem.
+  def delete(conn, %{"id" => game_id}) do
+    with {:ok, stats} <- Reviews.delete_review(conn.assigns.current_user, game_id) do
+      json(conn, %{game: %{id: game_id, ratingAverage: stats.average, ratingCount: stats.count}})
+    end
+  end
+
   defp parse_scope(nil, _viewer), do: {:ok, :all}
   defp parse_scope("all", _viewer), do: {:ok, :all}
   defp parse_scope("following", nil), do: {:error, :unauthenticated}

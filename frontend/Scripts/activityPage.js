@@ -3,16 +3,11 @@ import { loadCurrentUser, loginUrl } from "./session.js";
 import { listFollowing } from "./followStore.js";
 import { getFeed, getPopularGames, getSuggestedUsers } from "./activityStore.js";
 import { createActivityCard, createPersonRow, formatDayLabel } from "./activityCards.js";
+import { make } from "./dom.js";
 
 const PAGE_SIZE = 12;
 const SUGGESTION_LIMIT = 4;
 
-const make = (tag, className = "", content = "") => {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.textContent = content;
-  return element;
-};
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const byId = id => document.getElementById(id);
 
