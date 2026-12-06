@@ -47,14 +47,15 @@ function createCover(game) {
   return figure;
 }
 
+// Jogo sem reviews vem da API com ratingAverage: null.
 function createRating(game, badge = false) {
   const wrapper = element("span", badge ? "rating-badge" : "rating");
-  const label = `Rated ${game.ratingAverage.toFixed(1)} out of 5`;
-  wrapper.setAttribute("aria-label", label);
-  wrapper.append(
-    svgIcon("star", "icon-star"),
-    element("span", "rating-value", `${game.ratingAverage.toFixed(1)}${badge ? "" : "/5"}`)
-  );
+  const rated = game.ratingAverage !== null && game.ratingAverage !== undefined;
+  wrapper.setAttribute("aria-label", rated ? `Rated ${game.ratingAverage.toFixed(1)} out of 5` : "No ratings yet");
+  const value = rated
+    ? `${game.ratingAverage.toFixed(1)}${badge ? "" : "/5"}`
+    : (badge ? "New" : "No ratings yet");
+  wrapper.append(svgIcon("star", "icon-star"), element("span", "rating-value", value));
   return wrapper;
 }
 

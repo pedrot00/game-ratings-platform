@@ -1,7 +1,7 @@
-import { games, getGameById } from "../Mocks/games.js";
-import { DEMO_USER_ID } from "../Mocks/users.js";
-import { getPublicUser } from "./userStore.js";
-import { getReviewForUser, getReviewsByUser, saveDemoReview } from "./reviewStore.js";
+import { loadGames, getGames, getGameById } from "./catalog.js";
+import { loadCurrentUser, loginUrl } from "./session.js";
+import { getUser } from "./userStore.js";
+import { listReviews, saveReview } from "./reviewStore.js";
 import { createReviewCard } from "./reviewCards.js";
 import { mountReviewModal } from "./reviewModal.js";
 
@@ -47,10 +47,19 @@ function createGameTile(review, { onEdit, isOwner }) {
   return li;
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const params = new URLSearchParams(window.location.search);
-  const requestedId = params.get("user") || DEMO_USER_ID;
-  const user = getPublicUser(requestedId);
+  const [viewer] = await Promise.all([loadCurrentUser(), loadGames()]);
+  const viewerId = viewer?.id ?? null;
+
+  // Sem ?user= mostra o proprio perfil; visitante vai para o login.
+  const requestedId = params.get("user") || viewerId;
+  if (!requestedId) {
+    location.href = loginUrl();
+    return;
+  }
+
+  const user = await getUser(requestedId);
   const page = document.getElementById("profile-page-content");
   if (!user) {
     page.hidden = true;
@@ -59,7 +68,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  const isOwner = requestedId === DEMO_USER_ID; // Demo identity ONLY, not an authentication check.
+  const isOwner = viewerId === user.id;
   const set = (id, value) => { document.getElementById(id).textContent = value; };
   set("profile-name", user.displayName);
   set("profile-handle", `@${user.username}`);
@@ -67,7 +76,6 @@ document.addEventListener("DOMContentLoaded", () => {
   set("profile-joined", `Member since ${displayDate(user.joinedAt)}`);
   set("profile-avatar", user.displayName.slice(0, 1).toUpperCase());
   document.getElementById("profile-owner-actions").hidden = !isOwner;
-  document.getElementById("profile-demo-note").hidden = !isOwner;
   document.title = `${user.displayName} (@${user.username}) — GameAval.io`;
 
   const chooser = document.getElementById("profile-game-dialog");
@@ -76,13 +84,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const chooserCancel = document.getElementById("profile-game-cancel");
   const feedback = document.getElementById("profile-feedback");
   const sort = document.getElementById("profile-sort");
+  let reviews = [];
+
   const modal = isOwner ? mountReviewModal({
-    onSave({ gameId, rating, title, body }) {
-      const saved = saveDemoReview({ gameId, userId: DEMO_USER_ID, rating, title, body });
-      render();
-      feedback.textContent = saved.persisted
-        ? "Your review was saved in this browser, not on a server."
-        : "Your review was updated in this session. Browser storage is unavailable.";
+    async onSave({ gameId, rating, title, body }) {
+      await saveReview({ gameId, rating, title, body });
+      await load();
+      feedback.textContent = "Your review was saved.";
       feedback.hidden = false;
     }
   }) : null;
@@ -91,8 +99,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isOwner) modal.open({ gameId: review.gameId, review });
   }
 
+  async function load() {
+    ({ reviews } = await listReviews({ userId: user.id }));
+    render();
+  }
+
+  // Estatisticas e ordenacao continuam calculadas aqui, sobre as reviews do usuario.
   function render() {
-    const reviews = getReviewsByUser(user.id);
     const scored = reviews.reduce((sum, review) => sum + review.rating, 0);
     set("profile-total-reviews", String(reviews.length));
     set("profile-total-games", String(new Set(reviews.map(review => review.gameId)).size));
@@ -104,7 +117,9 @@ document.addEventListener("DOMContentLoaded", () => {
       return b.createdAt.localeCompare(a.createdAt);
     });
     document.getElementById("profile-reviews-list").replaceChildren(
-      ...sorted.map(review => createReviewCard(review, { currentUserId: isOwner ? DEMO_USER_ID : null, onEdit: isOwner ? editReview : undefined }))
+      ...sorted.map(review => createReviewCard(review, {
+        currentUserId: isOwner ? viewerId : null, viewerId, onEdit: isOwner ? editReview : undefined
+      }))
     );
     document.getElementById("profile-review-empty").hidden = reviews.length > 0;
     document.getElementById("profile-game-grid").replaceChildren(
@@ -115,7 +130,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   sort.addEventListener("change", render);
   if (isOwner) {
-    for (const game of [...games].sort((a, b) => a.title.localeCompare(b.title))) {
+    for (const game of [...getGames()].sort((a, b) => a.title.localeCompare(b.title))) {
       const option = document.createElement("option");
       option.value = game.id;
       option.textContent = game.title;
@@ -132,17 +147,23 @@ document.addEventListener("DOMContentLoaded", () => {
       event.preventDefault();
       if (!chooserForm.reportValidity()) return;
       const gameId = chooserSelect.value;
-      const existing = getReviewForUser(gameId, DEMO_USER_ID);
+      const existing = reviews.find(review => review.gameId === gameId) ?? null;
       chooser.close();
       modal.open({ gameId, review: existing });
     });
   }
-  render();
 
-  // Seguir usuarios: tambem sob demanda, pelo mesmo motivo.
+  try {
+    await load();
+  } catch (error) {
+    feedback.textContent = `Could not load reviews: ${error.message}`;
+    feedback.hidden = false;
+  }
+
+  // Seguir usuarios: carregado sob demanda; se falhar, o perfil continua funcionando.
   import("./profileFollow.js")
     .then(({ mountProfileFollow }) => mountProfileFollow({
-      user, isOwner,
+      user, isOwner, viewerId,
       onSaved: message => { feedback.textContent = message; feedback.hidden = false; }
     }))
     .catch(error => console.error("Follow system failed to load:", error));

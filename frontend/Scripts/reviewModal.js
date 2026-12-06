@@ -1,4 +1,4 @@
-import { getGameById } from "../Mocks/games.js";
+import { getGameById } from "./catalog.js";
 
 // Componente independente da pagina. O Perfil reutilizara exatamente este modal.
 // A persistencia fica a cargo de quem chama, via onSave(payload).
@@ -16,7 +16,6 @@ export function mountReviewModal({ onSave }) {
         </div>
         <button type="button" class="review-dialog-close" aria-label="Close review editor">×</button>
       </header>
-      <p class="review-demo-note">Demo mode: no account is authenticated. Your review is saved only in this browser.</p>
       <fieldset class="review-rating-field">
         <legend>Your rating <span aria-hidden="true">*</span></legend>
         <div class="review-star-options" role="group" aria-label="Choose a rating">

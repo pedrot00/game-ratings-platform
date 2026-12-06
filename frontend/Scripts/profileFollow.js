@@ -1,7 +1,6 @@
 // Seguir/deixar de seguir no perfil + listas de seguindo/seguidores.
 // Carregado sob demanda por profilePage.js: se falhar, o perfil continua funcionando.
-import { getPublicUser } from "./userStore.js";
-import { getFollowerIds, getFollowingIds } from "./followStore.js";
+import { listFollowers, listFollowing } from "./followStore.js";
 import { createFollowButton } from "./followButton.js";
 import { createPersonRow } from "./activityCards.js";
 
@@ -12,7 +11,7 @@ const make = (tag, className = "", content = "") => {
   return element;
 };
 
-export function mountProfileFollow({ user, isOwner, onSaved }) {
+export function mountProfileFollow({ user, isOwner, viewerId, onSaved }) {
   const slot = document.getElementById("profile-follow-slot");
   const tabsHost = document.getElementById("profile-people-tabs");
   const list = document.getElementById("profile-people-list");
@@ -23,6 +22,7 @@ export function mountProfileFollow({ user, isOwner, onSaved }) {
 
   const tabDefs = [{ id: "following", label: "Following" }, { id: "followers", label: "Followers" }];
   let tab = "following";
+  let people = { following: [], followers: [] };
   const tabs = new Map();
   for (const def of tabDefs) {
     const button = make("button", "filter", def.label);
@@ -41,34 +41,43 @@ export function mountProfileFollow({ user, isOwner, onSaved }) {
   });
 
   function notify(person) {
-    return (following, persisted) => {
-      onSaved?.(`${following ? `You are now following ${person.displayName}.` : `You unfollowed ${person.displayName}.`} ` +
-        (persisted ? "Saved in this browser, not on a server." : "Browser storage is unavailable, so this only lasts for this session."));
-      render();
+    return following => {
+      onSaved?.(following ? `You are now following ${person.displayName}.` : `You unfollowed ${person.displayName}.`);
+      load();
     };
   }
 
   // O dono do perfil nao segue a si mesmo: so os outros perfis mostram o botao.
   slot.hidden = isOwner;
-  if (!isOwner) slot.append(createFollowButton({ targetId: user.id, onChange: notify(user) }));
+  if (!isOwner) slot.append(createFollowButton({ target: user, viewerId, onChange: notify(user) }));
+
+  async function load() {
+    try {
+      const [following, followers] = await Promise.all([listFollowing(user.id), listFollowers(user.id)]);
+      people = { following: following.users, followers: followers.users };
+      render();
+    } catch (error) {
+      console.error("Could not load followers:", error);
+    }
+  }
 
   function render() {
-    const following = getFollowingIds(user.id);
-    const followers = getFollowerIds(user.id);
-    followingCount.textContent = String(following.length);
-    followersCount.textContent = String(followers.length);
+    followingCount.textContent = String(people.following.length);
+    followersCount.textContent = String(people.followers.length);
     for (const [id, entry] of tabs) {
-      const total = id === "following" ? following.length : followers.length;
-      entry.button.textContent = `${entry.label} (${total})`;
+      entry.button.textContent = `${entry.label} (${people[id].length})`;
       entry.button.classList.toggle("is-active", id === tab);
       entry.button.setAttribute("aria-pressed", String(id === tab));
     }
-    const people = (tab === "following" ? following : followers).map(getPublicUser).filter(Boolean);
-    list.replaceChildren(...people.map(person => createPersonRow(person, { onChange: notify(person) })));
-    empty.hidden = people.length > 0;
+    const shown = people[tab];
+    list.replaceChildren(...shown.map(person => createPersonRow(person, { viewerId, onChange: notify(person) })));
+    empty.hidden = shown.length > 0;
     empty.textContent = tab === "following"
       ? "Not following anyone yet."
       : "No followers yet.";
   }
-  render();
+
+  followingCount.textContent = String(user.followingCount);
+  followersCount.textContent = String(user.followerCount);
+  load();
 }

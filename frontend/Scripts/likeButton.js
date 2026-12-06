@@ -1,5 +1,5 @@
-import { DEMO_USER_ID } from "../Mocks/users.js";
-import { getLikeCount, hasLiked, toggleLike } from "./likeStore.js";
+import { setLiked } from "./likeStore.js";
+import { loginUrl } from "./session.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 export const LIKE_EVENT = "gameaval:like-change";
@@ -27,22 +27,35 @@ function createHeart() {
 export const formatLikes = count => `${count.toLocaleString("en-US")} ${count === 1 ? "like" : "likes"}`;
 
 // Botao de curtir, reutilizado em qualquer lugar que mostre uma review.
+// - O estado inicial vem da propria review (likeCount e likedByMe, enviados pela API).
 // - A propria review nao pode ser curtida: mostra so a contagem.
+// - Visitante que clica e levado para o login.
 // - Varios botoes da mesma review na pagina ficam sincronizados por um evento.
-// onChange(liked, persisted, count) deixa a pagina atualizar o que depende das curtidas.
-export function createLikeButton({ reviewId, authorId, authorName = "this player", viewerId = DEMO_USER_ID, onChange } = {}) {
-  if (authorId === viewerId) {
+// onChange(liked, count) deixa a pagina atualizar o que depende das curtidas.
+export function createLikeButton({ review, viewerId = null, onChange } = {}) {
+  const reviewId = review.id;
+  const authorName = review.author?.displayName || "this player";
+  let liked = Boolean(review.likedByMe);
+  let total = review.likeCount ?? 0;
+
+  const listen = (node, paint) => {
+    document.addEventListener(LIKE_EVENT, function sync(event) {
+      if (!node.isConnected) return document.removeEventListener(LIKE_EVENT, sync);
+      if (event.detail.reviewId !== reviewId) return;
+      liked = event.detail.liked;
+      total = event.detail.count;
+      paint();
+    });
+  };
+
+  if (viewerId && review.userId === viewerId) {
     const own = make("p", "like-static");
     own.append(createHeart(), make("span", "like-count"));
     const paintOwn = () => {
-      const count = getLikeCount(reviewId);
-      own.lastChild.textContent = count ? formatLikes(count) : "No likes yet";
+      own.lastChild.textContent = total ? formatLikes(total) : "No likes yet";
     };
     paintOwn();
-    document.addEventListener(LIKE_EVENT, function sync(event) {
-      if (!own.isConnected) return document.removeEventListener(LIKE_EVENT, sync);
-      if (event.detail.reviewId === reviewId) paintOwn();
-    });
+    listen(own, paintOwn);
     return own;
   }
 
@@ -51,31 +64,38 @@ export function createLikeButton({ reviewId, authorId, authorName = "this player
   const hidden = make("span", "visually-hidden", `Like this review by ${authorName}. Total: `);
   const count = make("span", "like-count");
   button.append(createHeart(), hidden, count);
+  if (!viewerId) button.title = "Log in to like reviews";
 
   function paint() {
-    const liked = hasLiked(reviewId, viewerId);
-    const total = getLikeCount(reviewId);
     button.setAttribute("aria-pressed", String(liked));
     count.textContent = total ? total.toLocaleString("en-US") : "Like";
     hidden.textContent = total ? `Like this review by ${authorName}. Total: ` : `Like this review by ${authorName}`;
   }
 
+  let busy = false;
   button.addEventListener("animationend", () => button.classList.remove("is-popping"));
-  button.addEventListener("click", () => {
+  button.addEventListener("click", async () => {
+    if (!viewerId) {
+      location.href = loginUrl();
+      return;
+    }
+    if (busy) return;
+    busy = true;
     try {
-      const result = toggleLike({ reviewId, userId: viewerId });
-      document.dispatchEvent(new CustomEvent(LIKE_EVENT, { detail: { reviewId, liked: result.liked } }));
+      const result = await setLiked(reviewId, !liked);
+      document.dispatchEvent(new CustomEvent(LIKE_EVENT, {
+        detail: { reviewId, liked: result.liked, count: result.likeCount }
+      }));
       if (result.liked) button.classList.add("is-popping");
-      onChange?.(result.liked, result.persisted, result.count);
+      onChange?.(result.liked, result.likeCount);
     } catch (error) {
       button.title = error.message;
       console.error("Could not update like:", error);
+    } finally {
+      busy = false;
     }
   });
-  document.addEventListener(LIKE_EVENT, function sync(event) {
-    if (!button.isConnected) return document.removeEventListener(LIKE_EVENT, sync);
-    if (event.detail.reviewId === reviewId) paint();
-  });
+  listen(button, paint);
   paint();
   return button;
 }

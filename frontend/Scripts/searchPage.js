@@ -1,7 +1,9 @@
-import { games } from "../Mocks/games.js";
+import { loadGames } from "./catalog.js";
+import "./session.js";
 import { createCatalogCard } from "./gameCards.js";
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
+  const games = await loadGames();
   const form = document.getElementById("catalog-form");
   const grid = document.getElementById("catalog-grid");
   const count = document.getElementById("catalog-count");
@@ -60,13 +62,15 @@ document.addEventListener("DOMContentLoaded", () => {
       (!criteria.genre || game.genres.includes(criteria.genre)) &&
       (!criteria.platform || game.platforms.includes(criteria.platform)) &&
       (!criteria.year || (game.releaseDate && Number(game.releaseDate.slice(0, 4)) >= criteria.year)) &&
-      game.ratingAverage >= criteria.rating
+      // Com filtro de nota, jogos sem nenhuma review (ratingAverage null) ficam de fora.
+      (!criteria.rating || (game.ratingAverage !== null && game.ratingAverage >= criteria.rating))
     );
 
     results.sort((a, b) => {
       if (criteria.sort === "newest") return (b.releaseDate || "").localeCompare(a.releaseDate || "");
       if (criteria.sort === "title") return a.title.localeCompare(b.title, "en");
-      return b.ratingAverage - a.ratingAverage || a.title.localeCompare(b.title, "en");
+      // Ordenar por nota: jogos sem nota vao para o fim.
+      return (b.ratingAverage ?? -1) - (a.ratingAverage ?? -1) || a.title.localeCompare(b.title, "en");
     });
 
     grid.replaceChildren(...results.map(createCatalogCard));

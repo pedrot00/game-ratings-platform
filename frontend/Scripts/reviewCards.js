@@ -1,6 +1,4 @@
-import { getGameById } from "../Mocks/games.js";
-import { DEMO_USER_ID } from "../Mocks/users.js";
-import { getPublicUser } from "./userStore.js";
+import { getGameById } from "./catalog.js";
 import { createLikeButton } from "./likeButton.js";
 
 const create = (tag, className, value) => {
@@ -10,14 +8,15 @@ const create = (tag, className, value) => {
   return node;
 };
 
-// viewerId: quem esta olhando a pagina (curtidas). currentUserId: dono da pagina (editar).
-// onLikeChange(liked, persisted, count) deixa a pagina reagir a uma curtida.
-export function createReviewCard(review, { currentUserId, onEdit, viewerId = DEMO_USER_ID, onLikeChange } = {}) {
-  const user = getPublicUser(review.userId);
+// viewerId: quem esta logado (curtidas). currentUserId: dono da pagina (editar).
+// onLikeChange(liked, count) deixa a pagina reagir a uma curtida.
+// O autor vem pronto da API em review.author.
+export function createReviewCard(review, { currentUserId, onEdit, viewerId = null, onLikeChange } = {}) {
+  const user = review.author;
   const game = getGameById(review.gameId);
   const item = create("li", "review-item");
   const article = create("article", "review-card");
-  if (review.userId === currentUserId) article.classList.add("review-card--mine");
+  if (currentUserId && review.userId === currentUserId) article.classList.add("review-card--mine");
 
   const header = create("div", "review-card-header");
   const identity = create("div", "review-author");
@@ -49,14 +48,12 @@ export function createReviewCard(review, { currentUserId, onEdit, viewerId = DEM
 
   // Rodape: curtir a esquerda; "Edited review" e "Edit review" a direita.
   const footer = create("div", "review-card-footer");
-  footer.append(createLikeButton({
-    reviewId: review.id, authorId: review.userId, authorName: user?.displayName, viewerId, onChange: onLikeChange
-  }));
+  footer.append(createLikeButton({ review, viewerId, onChange: onLikeChange }));
   const actions = create("div", "review-card-actions");
   if (review.updatedAt !== review.createdAt) {
     actions.append(create("span", "review-edited", "Edited review"));
   }
-  if (typeof onEdit === "function" && review.userId === currentUserId) {
+  if (typeof onEdit === "function" && currentUserId && review.userId === currentUserId) {
     const edit = create("button", "review-card-edit", "Edit review");
     edit.type = "button";
     edit.setAttribute("aria-label", `Edit your review of ${game?.title || "this game"}`);

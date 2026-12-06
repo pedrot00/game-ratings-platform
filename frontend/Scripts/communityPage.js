@@ -1,12 +1,10 @@
-import { DEMO_USER_ID } from "../Mocks/users.js";
-import { getGameById } from "../Mocks/games.js";
-import { getPublicUser } from "./userStore.js";
-import { getFollowingIds } from "./followStore.js";
+import { loadGames, getGameById } from "./catalog.js";
+import { loadCurrentUser, loginUrl } from "./session.js";
 import { createReviewCard } from "./reviewCards.js";
 import { createPersonRow } from "./activityCards.js";
 import { LIKE_EVENT, formatLikes } from "./likeButton.js";
 import {
-  LIKE_PERIODS, getCommunityStats, countLikes, getMostLikedReviews, getLatestReviews,
+  LIKE_PERIODS, getCommunityStats, getMostLikedReviews, getLatestReviews,
   getGamesInConversation, getTopReviewers
 } from "./communityStore.js";
 
@@ -76,7 +74,7 @@ function createGameRow(gameId, detail) {
   return item;
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const likedList = byId("liked-list");
   const likedEmpty = byId("liked-empty");
   const latestList = byId("latest-list");
@@ -85,11 +83,18 @@ document.addEventListener("DOMContentLoaded", () => {
   const feedback = byId("community-feedback");
   let latestShown = LATEST_PAGE_SIZE;
 
+  const [viewer] = await Promise.all([loadCurrentUser(), loadGames()]);
+  const viewerId = viewer?.id ?? null;
+
   const periodLabel = id => LIKE_PERIODS.find(period => period.id === id) ?? LIKE_PERIODS.at(-1);
   const rankNote = (likes, period) => [formatLikes(likes), periodLabel(period).phrase].filter(Boolean).join(" ");
+  const showError = error => {
+    feedback.textContent = `Could not load part of this page: ${error.message}`;
+    feedback.hidden = false;
+  };
 
-  function renderStats() {
-    const stats = getCommunityStats();
+  async function renderStats() {
+    const stats = await getCommunityStats();
     byId("stat-members").textContent = stats.members.toLocaleString("en-US");
     byId("stat-reviews").textContent = stats.reviews.toLocaleString("en-US");
     byId("stat-likes").textContent = stats.likes.toLocaleString("en-US");
@@ -98,26 +103,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Curtir muda totais e ranking de pessoas, mas nao reordena as listas:
   // os cards ficam onde estao e so a contagem muda (nada pula debaixo do mouse).
-  function onLikeChange(liked, persisted) {
-    renderStats();
-    renderReviewers();
-    feedback.hidden = persisted;
-    if (!persisted) feedback.textContent = "Browser storage is unavailable, so your likes only last for this session.";
+  function onLikeChange() {
+    renderStats().catch(showError);
+    renderReviewers().catch(showError);
   }
 
   // ---- Reviews mais curtidas
-  const likedTabs = mountTabs(byId("liked-filters"), LIKE_PERIODS, "all", () => renderLiked());
+  const likedTabs = mountTabs(byId("liked-filters"), LIKE_PERIODS, "all", () => renderLiked().catch(showError));
 
-  function renderLiked() {
+  async function renderLiked() {
     const period = likedTabs.value;
-    const items = getMostLikedReviews({ period, limit: LIKED_LIMIT });
+    const items = await getMostLikedReviews({ period, limit: LIKED_LIMIT });
     byId("liked-description").textContent = period === "all"
       ? "Ranked by total likes."
       : `Ranked by likes received ${periodLabel(period).phrase}.`;
     byId("liked-count").textContent = items.length ? `top ${items.length}` : "";
 
     likedList.replaceChildren(...items.map(({ review, likes }, index) => {
-      const card = createReviewCard(review, { currentUserId: DEMO_USER_ID, onLikeChange });
+      const card = createReviewCard(review, { currentUserId: viewerId, viewerId, onLikeChange });
       const article = card.querySelector(".review-card");
       if (index === 0) article.classList.add("review-card--top");
       const ribbon = make("div", "community-ribbon");
@@ -134,45 +137,64 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // O texto "N likes esta semana" acompanha as curtidas dadas nesta pagina.
-  document.addEventListener(LIKE_EVENT, event => {
+  // O texto "N likes esta semana" acompanha as curtidas dadas nesta pagina:
+  // pede o ranking de novo ao servidor e atualiza so o texto, sem reordenar.
+  document.addEventListener(LIKE_EVENT, async event => {
+    const ribbons = [...likedList.querySelectorAll(".community-ribbon")]
+      .filter(ribbon => ribbon.dataset.reviewId === event.detail.reviewId);
+    if (!ribbons.length) return;
     const period = likedTabs.value;
-    for (const ribbon of likedList.querySelectorAll(".community-ribbon")) {
-      if (ribbon.dataset.reviewId !== event.detail.reviewId) continue;
-      ribbon.querySelector(".community-rank-note").textContent = rankNote(countLikes(event.detail.reviewId, { period }), period);
+    try {
+      const items = await getMostLikedReviews({ period, limit: 100 });
+      const likes = items.find(item => item.review.id === event.detail.reviewId)?.likes ?? 0;
+      for (const ribbon of ribbons) ribbon.querySelector(".community-rank-note").textContent = rankNote(likes, period);
+    } catch (error) {
+      console.error("Could not refresh ranking:", error);
     }
   });
 
   // ---- Reviews mais recentes
   const latestTabs = mountTabs(byId("latest-filters"), LATEST_TABS, "everyone", () => {
     latestShown = LATEST_PAGE_SIZE;
-    renderLatest();
+    renderLatest().catch(showError);
   });
-  latestMore.addEventListener("click", () => { latestShown += LATEST_PAGE_SIZE; renderLatest(); });
+  latestMore.addEventListener("click", () => { latestShown += LATEST_PAGE_SIZE; renderLatest().catch(showError); });
 
-  function renderLatest() {
+  async function renderLatest() {
     const following = latestTabs.value === "following";
-    const followingIds = getFollowingIds(DEMO_USER_ID);
-    const items = getLatestReviews({ userIds: following ? followingIds : null });
-    const visible = items.slice(0, latestShown);
-    latestList.replaceChildren(...visible.map(review => createReviewCard(review, { currentUserId: DEMO_USER_ID, onLikeChange })));
-    byId("latest-count").textContent = items.length ? plural(items.length, "review") : "";
-
-    latestEmpty.hidden = items.length > 0;
-    if (!items.length) {
-      byId("latest-empty-title").textContent = followingIds.length ? "Nothing from your circle yet" : "You're not following anyone yet";
-      byId("latest-empty-text").textContent = followingIds.length
-        ? "The players you follow haven't written a review yet."
-        : "Follow a few players from the Top reviewers list and their reviews will show up here.";
+    if (following && !viewerId) {
+      latestList.replaceChildren();
+      byId("latest-count").textContent = "";
+      latestMore.hidden = true;
+      latestEmpty.hidden = false;
+      byId("latest-empty-title").textContent = "Log in to see your circle";
+      const text = byId("latest-empty-text");
+      text.textContent = "Reviews from the players you follow show up here. ";
+      const link = make("a", "", "Log In");
+      link.href = loginUrl();
+      text.append(link);
+      return;
     }
-    const remaining = items.length - visible.length;
+
+    const { reviews, total } = await getLatestReviews({ scope: following ? "following" : "all", limit: latestShown });
+    latestList.replaceChildren(...reviews.map(review => createReviewCard(review, { currentUserId: viewerId, viewerId, onLikeChange })));
+    byId("latest-count").textContent = total ? plural(total, "review") : "";
+
+    latestEmpty.hidden = total > 0;
+    if (!total) {
+      byId("latest-empty-title").textContent = following ? "Nothing from your circle yet" : "No reviews yet";
+      byId("latest-empty-text").textContent = following
+        ? "Follow a few players from the Top reviewers list and their reviews will show up here."
+        : "Be the first to review a game.";
+    }
+    const remaining = total - reviews.length;
     latestMore.hidden = remaining <= 0;
     latestMore.textContent = `Show more (${remaining} left)`;
   }
 
   // ---- Painel lateral
-  function renderGames() {
-    const games = getGamesInConversation({ limit: SIDE_LIMIT });
+  async function renderGames() {
+    const games = await getGamesInConversation({ limit: SIDE_LIMIT });
     byId("community-games").replaceChildren(...games.map(stat =>
       createGameRow(stat.gameId, `${plural(stat.reviews, "review")} · ★ ${stat.average.toFixed(1)}`)));
     byId("community-games-panel").hidden = games.length === 0;
@@ -180,26 +202,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function onFollowChange() {
     // Seguir ou deixar de seguir muda o filtro "People you follow".
-    renderLatest();
+    renderLatest().catch(showError);
   }
 
-  function renderReviewers() {
-    const rows = getTopReviewers({ limit: SIDE_LIMIT })
-      .map(item => ({ user: getPublicUser(item.userId), item }))
-      .filter(({ user }) => user)
-      .map(({ user, item }) => createPersonRow(user, {
-        note: `${formatLikes(item.likes)} · ${plural(item.reviews, "review")}`,
-        onChange: onFollowChange
-      }));
+  async function renderReviewers() {
+    const items = await getTopReviewers({ limit: SIDE_LIMIT });
+    const rows = items.map(({ user, reviews, likes }) => createPersonRow(user, {
+      viewerId,
+      note: `${formatLikes(likes)} · ${plural(reviews, "review")}`,
+      onChange: onFollowChange
+    }));
     byId("community-reviewers").replaceChildren(...rows);
     byId("community-reviewers-panel").hidden = rows.length === 0;
   }
 
-  renderStats();
-  renderLiked();
-  renderLatest();
-  renderGames();
-  renderReviewers();
+  await Promise.all([renderStats(), renderLiked(), renderLatest(), renderGames(), renderReviewers()]
+    .map(promise => promise.catch(showError)));
 
   document.querySelectorAll('a[href="#"]').forEach(link => {
     link.addEventListener("click", event => event.preventDefault());

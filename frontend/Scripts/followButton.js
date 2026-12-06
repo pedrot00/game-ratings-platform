@@ -1,5 +1,5 @@
-import { DEMO_USER_ID, getUserById } from "../Mocks/users.js";
-import { isFollowing, toggleFollow } from "./followStore.js";
+import { setFollowing } from "./followStore.js";
+import { loginUrl } from "./session.js";
 
 const make = (tag, className = "", content = "") => {
   const element = document.createElement(tag);
@@ -9,9 +9,10 @@ const make = (tag, className = "", content = "") => {
 };
 
 // Botao Follow/Following reutilizado no perfil e no feed.
-// onChange(following, persisted) deixa a pagina decidir o que re-renderizar.
-export function createFollowButton({ targetId, viewerId = DEMO_USER_ID, small = false, onChange } = {}) {
-  const target = getUserById(targetId);
+// target: a pessoa (vem da API com followedByMe). Visitante que clica vai para o login.
+// onChange(following, followerCount) deixa a pagina decidir o que re-renderizar.
+export function createFollowButton({ target, viewerId = null, small = false, onChange } = {}) {
+  let following = Boolean(target.followedByMe);
   const button = make("button", "follow-btn");
   button.type = "button";
   if (small) button.classList.add("follow-btn--small");
@@ -20,20 +21,33 @@ export function createFollowButton({ targetId, viewerId = DEMO_USER_ID, small = 
   button.append(idle, hover);
 
   function paint() {
-    const following = isFollowing(viewerId, targetId);
     button.classList.toggle("review-button-primary", !following);
     button.classList.toggle("review-button-secondary", following);
     button.classList.toggle("is-following", following);
     button.setAttribute("aria-pressed", String(following));
-    button.setAttribute("aria-label", `${following ? "Unfollow" : "Follow"} ${target?.displayName ?? "this player"}`);
+    button.setAttribute("aria-label", `${following ? "Unfollow" : "Follow"} ${target.displayName ?? "this player"}`);
     idle.textContent = following ? "Following" : "Follow";
     hover.textContent = following ? "Unfollow" : "";
   }
 
-  button.addEventListener("click", () => {
-    const result = toggleFollow({ followerId: viewerId, followeeId: targetId });
-    paint();
-    onChange?.(result.following, result.persisted);
+  button.addEventListener("click", async () => {
+    if (!viewerId) {
+      location.href = loginUrl();
+      return;
+    }
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await setFollowing(target.id, !following);
+      following = result.following;
+      paint();
+      onChange?.(following, result.followerCount);
+    } catch (error) {
+      button.title = error.message;
+      console.error("Could not update follow:", error);
+    } finally {
+      button.disabled = false;
+    }
   });
   paint();
   return button;

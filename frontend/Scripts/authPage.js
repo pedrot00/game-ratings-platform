@@ -1,4 +1,14 @@
-// Login and registration screens only. No account data or passwords are persisted in the browser.
+// Login e cadastro de verdade: POST /api/auth/login e POST /api/auth/register.
+// A sessao fica num cookie HttpOnly criado pelo Phoenix; nada e guardado no navegador.
+import { api } from "./api.js";
+import "./session.js";
+
+// Para onde ir depois de entrar: a pagina de onde o usuario veio (?next=), se for uma pagina do site.
+function nextPage() {
+  const next = new URLSearchParams(window.location.search).get("next") || "";
+  return /^[A-Za-z]+Page\.html(\?[^#]*)?$/.test(next) && !next.startsWith("authPage") ? next : "mainPage.html";
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const views = {
     login: document.getElementById("auth-login-view"),
@@ -66,19 +76,39 @@ document.addEventListener("DOMContentLoaded", () => {
   registerPassword.addEventListener("input", validateConfirmation);
   registerConfirmation.addEventListener("input", validateConfirmation);
 
-  // Frontend prototype: do not imitate successful authentication or save credentials.
-  function attachDemoSubmit(formId, feedbackId) {
+  // Envia o formulario para a API. Deu certo: o servidor ja criou a sessao, so falta redirecionar.
+  // Deu errado: mostra a mensagem do servidor (ex.: "Invalid email or password.").
+  function attachSubmit(formId, feedbackId, path, readBody) {
     const form = document.getElementById(formId);
     const feedback = document.getElementById(feedbackId);
-    form.addEventListener("submit", event => {
+    const submit = form.querySelector('[type="submit"]');
+    form.addEventListener("submit", async event => {
       event.preventDefault();
       if (formId === "register-form") validateConfirmation();
       if (!form.reportValidity()) return;
-      feedback.textContent = "Form validated. Account authentication and persistence will be available when the API is connected.";
+      submit.disabled = true;
+      feedback.textContent = "";
+      try {
+        await api(path, { method: "POST", body: readBody(form) });
+        location.href = nextPage();
+      } catch (error) {
+        feedback.textContent = error.message;
+        submit.disabled = false;
+      }
     });
   }
 
-  attachDemoSubmit("login-form", "login-feedback");
-  attachDemoSubmit("register-form", "register-feedback");
+  const value = (form, name) => form.elements.namedItem(name).value;
+  attachSubmit("login-form", "login-feedback", "/auth/login", form => ({
+    email: value(form, "email"),
+    password: value(form, "password")
+  }));
+  // confirmPassword e conferido so aqui no navegador e nao e enviado.
+  attachSubmit("register-form", "register-feedback", "/auth/register", form => ({
+    displayName: value(form, "displayName"),
+    username: value(form, "username"),
+    email: value(form, "email"),
+    password: value(form, "password")
+  }));
   showMode(getMode());
 });

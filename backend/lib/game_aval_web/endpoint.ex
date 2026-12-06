@@ -21,7 +21,7 @@ defmodule GameAvalWeb.Endpoint do
   plug Plug.Static,
     at: "/",
     from: Path.expand("../../../frontend", __DIR__),
-    only: ~w(Pages Scripts Style Mocks assets)
+    only: ~w(Pages Scripts Style assets)
 
   # Recarrega o código em desenvolvimento (só existe quando code_reloader: true no dev.exs).
   if code_reloading? do

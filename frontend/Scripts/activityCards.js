@@ -1,6 +1,4 @@
-import { getGameById } from "../Mocks/games.js";
-import { DEMO_USER_ID } from "../Mocks/users.js";
-import { getPublicUser } from "./userStore.js";
+import { getGameById } from "./catalog.js";
 import { createFollowButton } from "./followButton.js";
 import { createLikeButton } from "./likeButton.js";
 
@@ -46,13 +44,14 @@ function createCover(game) {
   return link;
 }
 
-export function createActivityCard(activity, { compact = false, viewerId = DEMO_USER_ID } = {}) {
-  const user = getPublicUser(activity.userId);
-  const game = getGameById(activity.gameId);
+// Card de atividade = uma review de alguem que o usuario segue (vinda da API).
+export function createActivityCard(review, { compact = false, viewerId = null } = {}) {
+  const user = review.author;
+  const game = getGameById(review.gameId);
   const item = make("li", "activity-item");
   if (!user || !game) return item;
 
-  const card = make("article", `activity-card activity-card--${activity.type}`);
+  const card = make("article", "activity-card activity-card--review");
   if (compact) card.classList.add("activity-card--compact");
 
   const main = make("div", "activity-main");
@@ -64,26 +63,20 @@ export function createActivityCard(activity, { compact = false, viewerId = DEMO_
   line.append(author, " reviewed ", gameLink);
   main.append(line);
 
-  const stars = make("div", "activity-rating", "★".repeat(activity.rating) + "☆".repeat(5 - activity.rating));
+  const stars = make("div", "activity-rating", "★".repeat(review.rating) + "☆".repeat(5 - review.rating));
   stars.setAttribute("role", "img");
-  stars.setAttribute("aria-label", `${activity.rating} out of 5 stars`);
-  main.append(stars, make("h3", "activity-title", activity.title), make("p", "activity-body", activity.body));
+  stars.setAttribute("aria-label", `${review.rating} out of 5 stars`);
+  main.append(stars, make("h3", "activity-title", review.title), make("p", "activity-body", review.body));
 
   const meta = make("p", "activity-meta");
-  const time = make("time", "", formatRelative(activity.at));
-  time.dateTime = activity.at;
+  const time = make("time", "", formatRelative(review.createdAt));
+  time.dateTime = review.createdAt;
   meta.append(time);
-  if (activity.edited) meta.append(" · Edited");
-  if (activity.reviewId) {
-    // Reviews podem ser curtidas direto do feed.
-    const footer = make("div", "activity-footer");
-    footer.append(meta, createLikeButton({
-      reviewId: activity.reviewId, authorId: activity.userId, authorName: user.displayName, viewerId
-    }));
-    main.append(footer);
-  } else {
-    main.append(meta);
-  }
+  if (review.updatedAt !== review.createdAt) meta.append(" · Edited");
+  // Reviews podem ser curtidas direto do feed.
+  const footer = make("div", "activity-footer");
+  footer.append(meta, createLikeButton({ review, viewerId }));
+  main.append(footer);
 
   card.append(createCover(game), main);
   item.append(card);
@@ -91,7 +84,8 @@ export function createActivityCard(activity, { compact = false, viewerId = DEMO_
 }
 
 // Linha de pessoa (avatar, nome, @handle e botao Follow), usada em listas.
-export function createPersonRow(user, { viewerId = DEMO_USER_ID, note, onChange } = {}) {
+// user vem da API com followedByMe (formato Person).
+export function createPersonRow(user, { viewerId = null, note, onChange } = {}) {
   const row = make("li", "person-row");
   const avatar = make("span", "review-avatar", user.displayName.slice(0, 1).toUpperCase());
   avatar.setAttribute("aria-hidden", "true");
@@ -100,6 +94,6 @@ export function createPersonRow(user, { viewerId = DEMO_USER_ID, note, onChange 
   name.href = `profilePage.html?user=${encodeURIComponent(user.id)}`;
   text.append(name, make("span", "person-handle", note ? `@${user.username} · ${note}` : `@${user.username}`));
   row.append(avatar, text);
-  if (user.id !== viewerId) row.append(createFollowButton({ targetId: user.id, viewerId, small: true, onChange }));
+  if (user.id !== viewerId) row.append(createFollowButton({ target: user, viewerId, small: true, onChange }));
   return row;
 }

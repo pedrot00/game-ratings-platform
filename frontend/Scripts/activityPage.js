@@ -1,9 +1,7 @@
-import { DEMO_USER_ID, users } from "../Mocks/users.js";
-import { getGameById } from "../Mocks/games.js";
-import { getPublicUser } from "./userStore.js";
-import { getFollowingIds } from "./followStore.js";
-import { getReviewsByUser } from "./reviewStore.js";
-import { getFeedForUser, getPopularGames } from "./activityStore.js";
+import { loadGames, getGameById } from "./catalog.js";
+import { loadCurrentUser, loginUrl } from "./session.js";
+import { listFollowing } from "./followStore.js";
+import { getFeed, getPopularGames, getSuggestedUsers } from "./activityStore.js";
 import { createActivityCard, createPersonRow, formatDayLabel } from "./activityCards.js";
 
 const PAGE_SIZE = 12;
@@ -42,9 +40,7 @@ function createPopularItem(stat) {
   return item;
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  let shown = PAGE_SIZE;
-
+document.addEventListener("DOMContentLoaded", async () => {
   const groups = byId("activity-groups");
   const count = byId("activity-count");
   const empty = byId("activity-empty");
@@ -53,27 +49,55 @@ document.addEventListener("DOMContentLoaded", () => {
   const more = byId("activity-more");
   const feedback = byId("activity-feedback");
 
-  more.addEventListener("click", () => { shown += PAGE_SIZE; render(); });
+  const [viewer] = await Promise.all([loadCurrentUser(), loadGames()]);
+
+  // O feed e pessoal: visitante ve um convite para entrar.
+  if (!viewer) {
+    groups.replaceChildren();
+    more.hidden = true;
+    empty.hidden = false;
+    emptyTitle.textContent = "Log in to see your feed";
+    emptyText.textContent = "Your feed shows the latest reviews from the players you follow.";
+    const link = make("a", "review-button-primary", "Log In");
+    link.href = loginUrl();
+    emptyText.append(document.createElement("br"), link);
+    byId("activity-following-empty").hidden = false;
+    byId("activity-suggested-panel").hidden = true;
+    byId("activity-popular-panel").hidden = true;
+    return;
+  }
+
+  const viewerId = viewer.id;
+  let feed = [];
+  let feedTotal = 0;
+  let followingIds = [];
+
+  more.addEventListener("click", async () => {
+    more.disabled = true;
+    try {
+      const page = await getFeed({ limit: PAGE_SIZE, offset: feed.length });
+      feed = [...feed, ...page.reviews];
+      feedTotal = page.total;
+      renderFeed();
+    } finally {
+      more.disabled = false;
+    }
+  });
 
   function onFollowChange(person) {
-    return (following, persisted) => {
-      feedback.textContent = `${following ? `You are now following ${person.displayName}.` : `You unfollowed ${person.displayName}.`} ` +
-        (persisted ? "Saved in this browser, not on a server." : "Browser storage is unavailable, so this only lasts for this session.");
+    return following => {
+      feedback.textContent = following ? `You are now following ${person.displayName}.` : `You unfollowed ${person.displayName}.`;
       feedback.hidden = false;
-      render();
+      load();
     };
   }
 
   function renderFeed() {
-    const followingIds = getFollowingIds(DEMO_USER_ID);
-    const items = getFeedForUser(DEMO_USER_ID);
-    const visible = items.slice(0, shown);
-
     const sections = [];
     let currentLabel = null;
     let currentList = null;
-    for (const activity of visible) {
-      const label = formatDayLabel(activity.at);
+    for (const review of feed) {
+      const label = formatDayLabel(review.createdAt);
       if (label !== currentLabel) {
         currentLabel = label;
         const section = make("section", "activity-day");
@@ -83,13 +107,13 @@ document.addEventListener("DOMContentLoaded", () => {
         section.append(heading, currentList);
         sections.push(section);
       }
-      currentList.append(createActivityCard(activity));
+      currentList.append(createActivityCard(review, { viewerId }));
     }
     groups.replaceChildren(...sections);
-    count.textContent = items.length ? plural(items.length, "update") : "";
+    count.textContent = feedTotal ? plural(feedTotal, "update") : "";
 
-    empty.hidden = items.length > 0;
-    if (!items.length) {
+    empty.hidden = feedTotal > 0;
+    if (!feedTotal) {
       if (!followingIds.length) {
         emptyTitle.textContent = "You're not following anyone yet";
         emptyText.textContent = "Follow a few players from the suggestions on this page and their reviews will show up here.";
@@ -98,41 +122,49 @@ document.addEventListener("DOMContentLoaded", () => {
         emptyText.textContent = "The players you follow haven't posted any reviews yet.";
       }
     }
-    const remaining = items.length - visible.length;
+    const remaining = feedTotal - feed.length;
     more.hidden = remaining <= 0;
     more.textContent = `Load more (${remaining} left)`;
   }
 
-  function renderPeople() {
-    const followingIds = getFollowingIds(DEMO_USER_ID);
-    const following = followingIds.map(getPublicUser).filter(Boolean);
+  function renderPeople(following, suggested, popular) {
     byId("activity-following-count").textContent = String(following.length);
     byId("activity-following").replaceChildren(
-      ...following.map(person => createPersonRow(person, { onChange: onFollowChange(person) }))
+      ...following.map(person => createPersonRow(person, { viewerId, onChange: onFollowChange(person) }))
     );
     byId("activity-following-empty").hidden = following.length > 0;
 
-    const suggested = users
-      .filter(user => user.id !== DEMO_USER_ID && !followingIds.includes(user.id))
-      .map(user => ({ user: getPublicUser(user.id), reviews: getReviewsByUser(user.id).length }))
-      .filter(entry => entry.user)
-      .sort((a, b) => b.reviews - a.reviews || a.user.displayName.localeCompare(b.user.displayName))
-      .slice(0, SUGGESTION_LIMIT);
     byId("activity-suggested").replaceChildren(
-      ...suggested.map(({ user, reviews }) => createPersonRow(user, { note: plural(reviews, "review"), onChange: onFollowChange(user) }))
+      ...suggested.map(user => createPersonRow(user, {
+        viewerId, note: plural(user.reviewCount, "review"), onChange: onFollowChange(user)
+      }))
     );
     byId("activity-suggested-panel").hidden = suggested.length === 0;
 
-    const popular = getPopularGames(DEMO_USER_ID);
     byId("activity-popular").replaceChildren(...popular.map(createPopularItem));
     byId("activity-popular-panel").hidden = popular.length === 0;
   }
 
-  function render() {
-    renderFeed();
-    renderPeople();
+  // Recarrega tudo (feed volta para a primeira pagina): usado no inicio e apos seguir alguem.
+  async function load() {
+    try {
+      const [page, following, suggested, popular] = await Promise.all([
+        getFeed({ limit: PAGE_SIZE }),
+        listFollowing(viewerId),
+        getSuggestedUsers(SUGGESTION_LIMIT),
+        getPopularGames()
+      ]);
+      feed = page.reviews;
+      feedTotal = page.total;
+      followingIds = following.users.map(person => person.id);
+      renderFeed();
+      renderPeople(following.users, suggested, popular);
+    } catch (error) {
+      feedback.textContent = `Could not load your feed: ${error.message}`;
+      feedback.hidden = false;
+    }
   }
-  render();
+  await load();
 
   document.querySelectorAll('a[href="#"]').forEach(link => {
     link.addEventListener("click", event => event.preventDefault());

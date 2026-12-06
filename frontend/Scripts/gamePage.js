@@ -1,11 +1,13 @@
-import { getGameById } from "../Mocks/games.js";
-import { DEMO_USER_ID } from "../Mocks/users.js";
-import { getReviewForUser, getReviewsByGame, saveDemoReview } from "./reviewStore.js";
+import { loadGames, getGameById } from "./catalog.js";
+import { loadCurrentUser, loginUrl } from "./session.js";
+import { listReviews, saveReview } from "./reviewStore.js";
 import { createReviewCard } from "./reviewCards.js";
 import { mountReviewModal } from "./reviewModal.js";
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const gameId = new URLSearchParams(window.location.search).get("game");
+  const [viewer] = await Promise.all([loadCurrentUser(), loadGames()]);
+  const viewerId = viewer?.id ?? null;
   const game = getGameById(gameId);
 
   if (!game) {
@@ -21,10 +23,16 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById(id).textContent = value;
   };
 
+  function renderRating() {
+    setText("game-rating", game.ratingAverage === null
+      ? "No ratings yet"
+      : `${game.ratingAverage.toFixed(1)}/5 (${game.ratingCount.toLocaleString("en-US")} ${game.ratingCount === 1 ? "Review" : "Reviews"})`);
+  }
+
   setText("game-title", game.title);
   setText("game-desc", game.description || "Description coming soon.");
   setText("game-dev", game.developer || "Developer unavailable");
-  setText("game-rating", `${game.ratingAverage.toFixed(1)}/5${game.ratingCount !== null ? ` (${game.ratingCount.toLocaleString("en-US")} Reviews)` : ""}`);
+  renderRating();
   setText("game-date", game.releaseDate
     ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${game.releaseDate}T00:00:00Z`))
     : "Release date unavailable");
@@ -49,44 +57,48 @@ document.addEventListener("DOMContentLoaded", () => {
     return span;
   }));
 
-  const purchase = document.getElementById("game-purchase");
-  if (game.price) {
-    setText("game-price", new Intl.NumberFormat("en-US", { style: "currency", currency: game.price.currency }).format(game.price.amount));
-    purchase.hidden = false;
-  }
-
-  // O formulario de reviews e independente da origem: Perfil e Detalhes
-  // vao reutilizar o mesmo modal e a mesma estrutura de dados.
+  // O modal de review e o mesmo usado no Perfil.
   const list = document.getElementById("reviews-list");
   const count = document.getElementById("reviews-count");
   const empty = document.getElementById("reviews-empty");
   const button = document.getElementById("review-create");
   const feedback = document.getElementById("review-feedback");
+  let myReview = null;
 
-  function renderReviews() {
-    const items = getReviewsByGame(game.id);
-    list.replaceChildren(...items.map(review => createReviewCard(review, { currentUserId: DEMO_USER_ID })));
-    count.textContent = `${items.length} community review${items.length === 1 ? "" : "s"}`;
-    empty.hidden = items.length !== 0;
-    button.textContent = getReviewForUser(game.id, DEMO_USER_ID)
-      ? "Edit your review" : "Write a review";
+  async function renderReviews() {
+    const { reviews, total } = await listReviews({ gameId: game.id });
+    myReview = viewerId ? reviews.find(review => review.userId === viewerId) ?? null : null;
+    list.replaceChildren(...reviews.map(review => createReviewCard(review, { currentUserId: viewerId, viewerId })));
+    count.textContent = `${total} community review${total === 1 ? "" : "s"}`;
+    empty.hidden = total !== 0;
+    button.textContent = !viewerId ? "Log in to write a review" : myReview ? "Edit your review" : "Write a review";
   }
 
   const modal = mountReviewModal({
-    onSave: ({ gameId, rating, title, body }) => {
-      const result = saveDemoReview({ gameId, userId: DEMO_USER_ID, rating, title, body });
-      renderReviews();
-      feedback.textContent = result.persisted
-        ? "Your demo review was saved in this browser. It has not been sent to a server."
-        : "Your demo review is visible for this session. Browser storage was unavailable.";
+    onSave: async ({ gameId, rating, title, body }) => {
+      await saveReview({ gameId, rating, title, body });
+      renderRating();
+      await renderReviews();
+      feedback.textContent = "Your review was saved.";
       feedback.hidden = false;
     }
   });
 
   button.addEventListener("click", () => {
-    modal.open({ gameId: game.id, review: getReviewForUser(game.id, DEMO_USER_ID) });
+    if (!viewerId) {
+      location.href = loginUrl();
+      return;
+    }
+    modal.open({ gameId: game.id, review: myReview });
   });
-  renderReviews();
+
+  try {
+    await renderReviews();
+  } catch (error) {
+    count.textContent = "";
+    feedback.textContent = `Could not load reviews: ${error.message}`;
+    feedback.hidden = false;
+  }
 
   document.title = `${game.title} — GameAval.io`;
 });

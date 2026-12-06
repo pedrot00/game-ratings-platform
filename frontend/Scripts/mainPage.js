@@ -1,8 +1,10 @@
-import { getGameById } from "../Mocks/games.js";
+import { loadGames, getGames, getGameById } from "./catalog.js";
+import { getCommunityStats } from "./communityStore.js";
+import "./session.js";
 import { createCarouselCard, createSpotlightCard } from "./gameCards.js";
 
 // Somente a ordem e a selecao dos cards pertencem a pagina.
-// Todos os seus atributos sao obtidos do catalogo compartilhado.
+// Todos os seus atributos sao obtidos do catalogo (GET /api/games).
 const featuredIds = ["hogwarts", "jedi", "ff16", "rdr2", "tlou1", "outerwilds", "cyberpunk"];
 const browseIds = ["elden", "gow", "witcher3", "rdr2", "horizon", "bg3", "cyberpunk", "zelda"];
 
@@ -10,7 +12,27 @@ function selectGames(ids) {
   return ids.map(getGameById).filter(Boolean);
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+// Numeros do topo da pagina: reais, vindos do servidor.
+async function renderHeroStats() {
+  const set = (id, value) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = value.toLocaleString("en-US");
+  };
+  set("hero-stat-games", getGames().length);
+  try {
+    const stats = await getCommunityStats();
+    set("hero-stat-reviews", stats.reviews);
+    set("hero-stat-members", stats.members);
+    set("hero-stat-likes", stats.likes);
+  } catch (error) {
+    console.error("Could not load community stats:", error);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadGames();
+  renderHeroStats();
+
   const track = document.querySelector(".carousel-track");
   const grid = document.querySelector(".browse .game-grid");
   const carouselGames = selectGames(featuredIds);
