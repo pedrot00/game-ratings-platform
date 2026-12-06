@@ -95,8 +95,8 @@ Formatos e mensagens de erro: `docs/api.md`. "login" = exige sessão (senão `40
 - **CSRF:** toda escrita (`POST/PUT/PATCH/DELETE`) exige o header `X-Requested-With: fetch`; sem ele: `403`.
 - **Senha:** hash com a biblioteca **`pbkdf2_elixir`** (`Pbkdf2.hash_pwd_salt`); limite de 72 bytes. Login com e-mail
   inexistente e com senha errada devolve a **mesma** resposta `401`.
-- **Dependência fora da proposta:** além de Phoenix e Ecto, o `mix.exs` inclui `pbkdf2_elixir` (biblioteca Elixir pura,
-  não exige compilador C). Confirmar com o professor se é aceito; a alternativa é usar só o `:crypto` do Erlang.
+- **`pbkdf2_elixir`:** além de Phoenix e Ecto, o `mix.exs` inclui `pbkdf2_elixir` (biblioteca Elixir pura, não exige
+  compilador C). É a biblioteca ensinada na disciplina (Unidade 4.4), então não há o que confirmar.
 - Uma review por usuário por jogo (o `PUT` cria na 1ª vez e edita nas seguintes); o autor vem da sessão, o jogo vem da URL
   e `userId` enviado no corpo é ignorado.
 - Não se curte a própria review nem se segue a si mesmo (`422`). Id que não é UUID válido responde `404`, não `500`.
@@ -245,7 +245,7 @@ Detalhes na seção 7 do `api.md`. Resumo:
 ### 9.2 Backend
 
 - [ ] **Seeds com datas dos mocks:** `most-liked` com `week`/`month` fica vazio na demonstração. Deslocar as datas das seeds para que o evento mais recente caia em "ontem" (mantendo as distâncias entre eventos).
-- [ ] Decidir sobre `pbkdf2_elixir` (seção 4.3).
+- [x] ~~Decidir sobre `pbkdf2_elixir`~~: resolvido, é a biblioteca ensinada na Unidade 4.4 (seção 4.3).
 - [ ] Rodar `mix test` e registrar o resultado; opcionalmente escrever testes ExUnit dos endpoints.
 - [ ] Opcional: ler `DB_PASSWORD` etc. de variáveis de ambiente no `dev.exs`, para ninguém precisar editar o arquivo.
 
