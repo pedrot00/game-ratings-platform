@@ -22,7 +22,6 @@ defmodule GameAvalWeb.ConnCase do
       # The default endpoint for testing
       @endpoint GameAvalWeb.Endpoint
 
-      use GameAvalWeb, :verified_routes
 
       # Import conveniences for testing with connections
       import Plug.Conn

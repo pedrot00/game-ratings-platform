@@ -53,7 +53,8 @@ if config_env() == :prod do
       You can generate one by calling: mix phx.gen.secret
       """
 
-  host = System.get_env("PHX_HOST") || "example.com"
+  # No Render, RENDER_EXTERNAL_HOSTNAME (ex.: gameaval.onrender.com) é preenchida automaticamente.
+  host = System.get_env("PHX_HOST") || System.get_env("RENDER_EXTERNAL_HOSTNAME") || "example.com"
 
   config :game_aval, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 

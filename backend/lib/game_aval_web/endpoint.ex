@@ -18,9 +18,15 @@ defmodule GameAvalWeb.Endpoint do
   # __DIR__ = backend/lib/game_aval_web, então ../../../frontend = <raiz do repo>/frontend
   # (não depende de onde o `mix` foi executado).
   # Ex.: /Pages/mainPage.html, /Scripts/mainPage.js, /assets/images/elden-ring.jpg
+  # Em produção (release no Render) a pasta do repo não existe: o build.sh copia o frontend
+  # para priv/frontend, que vai dentro da release.
+  @frontend_dir if Mix.env() == :prod,
+                  do: {:game_aval, "priv/frontend"},
+                  else: Path.expand("../../../frontend", __DIR__)
+
   plug Plug.Static,
     at: "/",
-    from: Path.expand("../../../frontend", __DIR__),
+    from: @frontend_dir,
     only: ~w(Pages Scripts Style assets)
 
   # Recarrega o código em desenvolvimento (só existe quando code_reloader: true no dev.exs).

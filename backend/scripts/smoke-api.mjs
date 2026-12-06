@@ -189,7 +189,7 @@ async function main() {
   eq("period desconhecido vale como all", (r.json?.items ?? []).map((i) => i.review.id), allIds);
   for (const period of ["week", "month"]) {
     r = await visitor.get(`/api/community/most-liked?period=${period}`);
-    check(`most-liked period=${period}: 200 e lista (pode ser vazia com as datas dos mocks)`, r.status === 200 && Array.isArray(r.json?.items));
+    check(`most-liked period=${period}: 200 e lista com itens (datas deslocadas pelos seeds)`, r.status === 200 && r.json?.items?.length > 0);
   }
   r = await visitor.get("/api/community/most-liked?limit=2");
   eq("most-liked limit=2", r.json?.items?.length, 2);

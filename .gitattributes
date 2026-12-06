@@ -1,0 +1,5 @@
+# Scripts que rodam no Linux do Render precisam de fim de linha LF (não CRLF do Windows).
+*.sh text eol=lf
+backend/rel/overlays/bin/server text eol=lf
+backend/rel/overlays/bin/migrate text eol=lf
+*.bat text eol=crlf

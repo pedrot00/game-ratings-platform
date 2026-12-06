@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+cd -P -- "$(dirname -- "$0")"
+
+# Antes de ligar o site: cria/atualiza as tabelas e carrega o catálogo de jogos
+# (e os dados de demonstração, se SEED_DEMO=true). As duas etapas podem rodar de novo
+# sem duplicar nada. Ficam aqui, e não no build.sh, porque o build do Render não tem
+# acesso garantido ao banco de dados.
+./game_aval eval GameAval.Release.migrate
+./game_aval eval GameAval.Release.seed
+
+PHX_SERVER=true exec ./game_aval start
