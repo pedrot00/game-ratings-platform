@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build de produção no Render (Build Command: ./build.sh, Root Directory: backend).
-# Baseado no slide 63 da Unidade 4.1, com duas diferenças:
+# Diferenças em relação a um build Phoenix padrão:
 #   - sem `mix assets.deploy`: o projeto não usa esbuild/tailwind (o frontend é HTML/CSS/JS puro);
 #   - sem `mix ecto.migrate`: migrations e seeds rodam quando o site liga (rel/overlays/bin/server),
 #     porque o build do Render não tem acesso garantido ao banco.
