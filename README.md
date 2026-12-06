@@ -4,13 +4,26 @@
 
 O GameAval.io é uma plataforma web voltada para o universo dos jogos eletrônicos, inspirada em redes sociais de avaliação como o Letterboxd. O objetivo é centralizar informações, avaliações e opiniões de jogadores sobre títulos de todas as plataformas, permitindo que os usuários descubram novos jogos, registrem suas experiências e compartilhem opiniões com uma comunidade apaixonada.
 
-## ⚠️ Importante — Execução do Projeto
+## 🌐 Site no ar
 
-O frontend deve ser executado por um servidor HTTP local, como o **Live Server** (extensão do VS Code), devido ao uso de módulos JavaScript (`import` e `export`).
+**https://gameaval-io.onrender.com**
 
-**Para executar:** abra `frontend/Pages/mainPage.html` no VS Code, clique com o botão direito e selecione **Open with Live Server**.
+Hospedado no plano gratuito do Render: depois de uns 15 minutos sem visitas o site "dorme", e o primeiro acesso pode levar cerca de 50 segundos.
 
-> ⚠️ Não abra os arquivos HTML diretamente (`file://`), pois isso pode impedir o carregamento dos módulos JavaScript.
+### Usuários de demonstração
+
+Todos com a senha **`senha12345`**:
+
+| Nome | E-mail |
+|------|--------|
+| Demo Player | `demo@example.com` |
+| Aria | `aria_plays@example.com` |
+| Jon | `jonquest@example.com` |
+| Leo | `leo_checks@example.com` |
+| Maya | `mayacodes@example.com` |
+
+Também é possível criar uma conta nova pela tela de cadastro.
+
 ---
 
 ## 🎯 Objetivo
@@ -56,10 +69,10 @@ Pessoas que possuem **interesse em jogos eletrônicos** e que buscam:
 | # | Tela | Descrição |
 |---|------|-----------|
 | 1 | **Login e Cadastro** (`authPage`) | Criar conta e/ou fazer login. |
-| 2 | **Página Inicial** (`mainPage`) | Jogos em destaque e prévia das avaliações de quem o usuário segue. |
+| 2 | **Página Inicial** (`mainPage`) | Jogos em destaque e números da plataforma. |
 | 3 | **Busca de Jogos** (`searchPage`) | Pesquisa com filtros por gênero, plataforma, data e avaliação. |
 | 4 | **Detalhes do Jogo** (`gamePage`) | Informações completas, média de avaliações e opiniões; avaliação feita por modal. |
-| 5 | **Perfil do Usuário** (`profilePage`) | Descrição e avaliações do jogador. |
+| 5 | **Perfil do Usuário** (`profilePage`) | Descrição, avaliações, seguidores e quem o jogador segue. |
 | 6 | **Configurações da Conta** (`accountPage`) | Edição do perfil público. |
 | 7 | **Atividade** (`activityPage`) | Feed de quem o usuário segue e sugestões de jogadores. |
 | 8 | **Comunidade** (`communityPage`) | Avaliações mais curtidas e mais recentes, jogos em alta e melhores avaliadores. |
@@ -70,39 +83,117 @@ Pessoas que possuem **interesse em jogos eletrônicos** e que buscam:
 
 | Camada | Tecnologia |
 |--------|------------|
-| **Frontend** | HTML5, CSS3, JavaScript (Vanilla) |
+| **Frontend** | HTML5, CSS3, JavaScript (Vanilla, módulos ES) |
 | **Backend** | Elixir |
-| **Framework** | Phoenix |
+| **Framework** | Phoenix (API JSON) |
 | **Banco de Dados** | PostgreSQL (via Ecto) |
+| **Senhas** | pbkdf2_elixir (hash das senhas) |
+| **Hospedagem** | Render (Web Service + PostgreSQL) |
 
 ---
 
 ## 🏗️ Arquitetura do Projeto
 
-O backend é uma API JSON em **Phoenix**, organizada em camadas: *controllers* recebem a requisição, *contexts* concentram as regras de negócio e *schemas/Repo* (Ecto) cuidam da persistência. O Phoenix também serve o frontend estático, então frontend e API ficam na mesma origem. O contrato entre as duas partes está em [`docs/api.md`](docs/api.md).
+O backend é uma API JSON em **Phoenix**, organizada em camadas: *controllers* recebem a requisição, *contexts* concentram as regras de negócio e *schemas/Repo* (Ecto) cuidam da persistência. O Phoenix também serve o frontend estático, então frontend e API ficam na mesma origem (o login usa cookie de sessão). O contrato entre as duas partes está em [`docs/api.md`](docs/api.md).
 
 ```text
 GameAval.io/
 │
-├── backend/                          # Aplicação Phoenix (a ser criada)
-│   ├── lib/game_aval/                # Contexts: Accounts, Catalog, Reviews, Social
-│   ├── lib/game_aval_web/            # Router, plugs (autenticação) e controllers
-│   └── priv/repo/                    # Migrations e seeds (catálogo de jogos)
+├── backend/                          # Aplicação Phoenix
+│   ├── lib/game_aval/                # Contexts: Accounts, Catalog, Reviews, Social; seeds e release
+│   ├── lib/game_aval_web/            # Router, plugs (autenticação, CSRF) e controllers
+│   ├── priv/repo/                    # Migrations e seeds (catálogo e dados de demonstração)
+│   ├── test/                         # Testes automáticos da API (ExUnit)
+│   ├── scripts/smoke-api.mjs         # Teste completo da API contra um servidor rodando
+│   ├── rel/overlays/bin/server       # Inicia o site em produção (migrations + seeds + servidor)
+│   └── build.sh                      # Build de produção usado pelo Render
 │
 ├── docs/
-│   └── api.md                        # Contrato da API (endpoints e formato exato do JSON)
+│   ├── api.md                        # Contrato da API (endpoints e formato exato do JSON)
+│   └── contexto-projeto.md           # Contexto e decisões do projeto
 │
-├── frontend/                         # Interface do usuário
+├── frontend/                         # Interface do usuário (servida pelo Phoenix)
 │   ├── Pages/                        # authPage, mainPage, searchPage, gamePage,
 │   │                                 # profilePage, accountPage, activityPage, communityPage
-│   ├── Scripts/                      # JavaScript de cada página e stores de dados
+│   ├── Scripts/                      # JavaScript de cada página; api.js fala com o backend
 │   ├── Style/                        # style.css, activity.css, community.css
-│   ├── Mocks/                        # Dados fictícios (serão substituídos pela API)
-│   ├── assets/images/                # Capas dos jogos (estáticas)
-│   └── tests/                        # Testes de fumaça do frontend
+│   └── assets/images/                # Capas dos jogos (estáticas)
 │
 └── README.md
 ```
+
+---
+
+## 💻 Como rodar no seu computador
+
+### Pré-requisitos
+
+- **Elixir** 1.17 ou mais novo (com Erlang/OTP)
+- **PostgreSQL** rodando localmente, com usuário `postgres` e senha `postgres` (configurado em `backend/config/dev.exs`)
+- **Node.js** 18+ (só para o teste `smoke-api.mjs`)
+
+### Passo a passo
+
+```bash
+cd backend
+mix setup          # baixa as dependências, cria o banco, as tabelas e carrega os dados
+mix phx.server     # liga o site
+```
+
+Abra **http://localhost:4000**. O frontend e a API rodam juntos no mesmo servidor; não é preciso Live Server.
+
+Para apagar o banco e recarregar os dados de demonstração do zero:
+
+```bash
+mix ecto.reset
+```
+
+> Os dados de demonstração têm as datas ajustadas para terminar "ontem", assim os filtros "esta semana" e "este mês" da Comunidade sempre têm conteúdo.
+
+---
+
+## 🧪 Testes
+
+```bash
+cd backend
+mix test                         # testes automáticos da API (ExUnit)
+```
+
+Teste completo da API contra o servidor rodando (precisa de `mix ecto.reset` antes, com o `mix phx.server` ligado em outro terminal):
+
+```bash
+node scripts/smoke-api.mjs
+```
+
+---
+
+## 🚀 Deploy no Render
+
+O site é publicado como **Web Service** no Render, ligado a um banco **PostgreSQL** do próprio Render (mesma região).
+
+| Configuração | Valor |
+|--------------|-------|
+| Language | Elixir |
+| Branch | `main` |
+| Root Directory | `backend` |
+| Build Command | `./build.sh` |
+| Start Command | `_build/prod/rel/game_aval/bin/server` |
+
+**Variáveis de ambiente:**
+
+| Variável | Valor |
+|----------|-------|
+| `DATABASE_URL` | *Internal Database URL* do banco no Render |
+| `SECRET_KEY_BASE` | gerada com `mix phx.gen.secret` |
+| `ELIXIR_VERSION` | `1.18.4` |
+| `ERLANG_VERSION` | `28.0.2` |
+| `SEED_DEMO` | `true` para carregar os usuários de demonstração |
+
+Ao ligar, o site cria/atualiza as tabelas e carrega os jogos sozinho. Para publicar uma versão nova: **Manual Deploy → Deploy latest commit** no painel do Render.
+
+> O banco gratuito do Render expira 30 dias após a criação.
+
+---
 
 ## 👨‍💻 Equipe
 
